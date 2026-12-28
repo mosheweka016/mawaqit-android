@@ -52,15 +52,23 @@ object Store {
     }
 
     fun applyTheme(mode: String) { themeMode = mode; prefs.edit().putString("theme", mode).apply() }
-    fun updateNotifications(v: Boolean) { notifications = v; prefs.edit().putBoolean("notifications", v).apply() }
-    fun updatePreAdhan(v: Int) { preAdhanMinutes = v; prefs.edit().putInt("pre_adhan", v).apply() }
-    fun updateAdhanSound(v: String) { adhanSound = v; prefs.edit().putString("adhan_sound", v).apply() }
-    fun useMethod(m: CalcMethod) { method = m; db.setSetting("method", m.id) }
-    fun useAsr(a: AsrMethod) { asr = a; db.setSetting("asr_method", a.id) }
-    fun useHighLat(h: HighLatRule) { highLat = h; db.setSetting("high_lat_rule", h.id) }
+    fun updateNotifications(v: Boolean) { notifications = v; prefs.edit().putBoolean("notifications", v).apply(); rescheduleAlarms() }
+    fun updatePreAdhan(v: Int) { preAdhanMinutes = v; prefs.edit().putInt("pre_adhan", v).apply(); rescheduleAlarms() }
+    fun updateAdhanSound(v: String) { adhanSound = v; prefs.edit().putString("adhan_sound", v).apply(); rescheduleAlarms() }
+    fun useMethod(m: CalcMethod) { method = m; db.setSetting("method", m.id); rescheduleAlarms() }
+    fun useAsr(a: AsrMethod) { asr = a; db.setSetting("asr_method", a.id); rescheduleAlarms() }
+    fun useHighLat(h: HighLatRule) { highLat = h; db.setSetting("high_lat_rule", h.id); rescheduleAlarms() }
+
+    private fun rescheduleAlarms() {
+        try {
+            if (::appContext.isInitialized) com.mstudio.mawaqit.notify.Adhan.reschedule(appContext)
+        } catch (t: Throwable) {
+        }
+    }
     fun useCity(c: City) {
         cityLabel = c.label; lat = c.lat; lng = c.lng
         db.setDefaultLocation(c.label, c.lat, c.lng, "manual")
+        rescheduleAlarms()
     }
     fun useGuest(v: Boolean) { guest = v; prefs.edit().putBoolean("guest", v).apply() }
     fun setName(v: String) { userName = v; prefs.edit().putString("name", v).apply() }

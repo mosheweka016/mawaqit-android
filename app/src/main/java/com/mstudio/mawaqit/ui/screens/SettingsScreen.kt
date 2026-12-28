@@ -155,8 +155,12 @@ fun SettingsScreen(onBack: () -> Unit, onClearData: () -> Unit) {
     if (showCity) ChoiceSheet("الموقع", Cities.all.map { it.label }, Cities.all.indexOfFirst { it.label == Store.cityLabel }, { showCity = false }) { i ->
         Store.useCity(Cities.all[i]); showCity = false
     }
-    if (showPre) ChoiceSheet("تنبيه قبل الأذان", listOf("بدون", "5 دقائق", "10 دقائق", "15 دقائق", "20 دقيقة"), 2, { showPre = false }) { i ->
-        Store.updatePreAdhan(listOf(0, 5, 10, 15, 20)[i]); showPre = false
+    if (showPre) {
+        val preOpts = listOf(0, 1, 5, 10, 15, 20)
+        val preLabels = listOf("بدون", "دقيقة واحدة (للتجربة)", "5 دقائق", "10 دقائق", "15 دقيقة", "20 دقيقة")
+        ChoiceSheet("تنبيه قبل الأذان", preLabels, preOpts.indexOf(Store.preAdhanMinutes).coerceAtLeast(0), { showPre = false }) { i ->
+            Store.updatePreAdhan(preOpts[i]); showPre = false
+        }
     }
     if (importResult != null) {
         androidx.compose.material3.AlertDialog(

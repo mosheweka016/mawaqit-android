@@ -20,6 +20,15 @@ import java.time.ZoneId
 
 object Adhan {
     const val CHANNEL_ID = "adhan"
+    const val PRE_CHANNEL_ID = "pre_adhan"
+
+    /** How many days ahead we keep alarms scheduled. */
+    const val DAYS = 8
+
+    fun ensureChannels(context: Context) {
+        ensureChannel(context)
+        ensurePreChannel(context)
+    }
 
     fun ensureChannel(context: Context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
@@ -38,28 +47,74 @@ object Adhan {
         nm.createNotificationChannel(ch)
     }
 
-    fun reschedule(context: Context, days: Int = 7) {
+    fun ensurePreChannel(context: Context) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+        val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        if (nm.getNotificationChannel(PRE_CHANNEL_ID) != null) return
+        val sound = Uri.parse("android.resource://${context.packageName}/${R.raw.pre_adhan}")
+        val attrs = AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+            .build()
+        val ch = NotificationChannel(PRE_CHANNEL_ID, "تنبيه قبل الأذان", NotificationManager.IMPORTANCE_HIGH).apply {
+            description = "تنبيه قصير قبل الأذان بالمدة اللي تختارها"
+            setSound(sound, attrs)
+            enableVibration(true)
+            vibrationPattern = longArrayOf(0, 120, 90, 120)
+        }
+        nm.createNotificationChannel(ch)
+    }
+
+    private fun intentFor(context: Context, slot: AlarmSlot): Intent =
+        Intent(context, AdhanReceiver::class.java).apply {
+            action = if (slot.reminder) "mawaqit.REMINDER" else "mawaqit.ADHAN"
+            putExtra("prayer", slot.prayer)
+            putExtra("pre", slot.reminder)
+        }
+
+    /** Cancels every alarm we may have set in the coming days, for both kinds. */
+    fun cancelAll(context: Context, days: Int = DAYS) {
+        val am = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        val today = LocalDate.now()
+        for (i in 0 until days) {
+            val doy = today.plusDays(i.toLong()).dayOfYear
+            for (idx in 0 until 6) {
+                am.cancel(pi(context, AlarmSlot("", false, LocalDateTime.MIN, doy * 10 + idx)))
+                am.cancel(pi(context, AlarmSlot("", true, LocalDateTime.MIN, 5000 + doy * 10 + idx)))
+            }
+        }
+    }
+
+    private fun pi(context: Context, slot: AlarmSlot): PendingIntent {
+        val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        return PendingIntent.getBroadcast(context, slot.requestCode, intentFor(context, slot), flags)
+    }
+
+    fun reschedule(context: Context, days: Int = DAYS) {
+        cancelAll(context, days)
+        if (!Store.notifications) return
+        ensureChannels(context)
         val am = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         val now = LocalDateTime.now()
+        val pre = Store.preAdhanMinutes.coerceIn(0, 120)
         for (i in 0 until days) {
             val date = LocalDate.now().plusDays(i.toLong())
-            val set = Store.todaySet(date)
-            set.ordered().forEachIndexed { idx, pair ->
-                if (idx == 1) return@forEachIndexed
-                val hours = pair.second
-                if (hours.isNaN()) return@forEachIndexed
-                val at = date.atStartOfDay().plusMinutes(Math.round(hours * 60))
-                if (at.isBefore(now)) return@forEachIndexed
-                val intent = Intent(context, AdhanReceiver::class.java).apply { putExtra("prayer", pair.first) }
-                val pi = PendingIntent.getBroadcast(
-                    context, date.dayOfYear * 10 + idx, intent,
-                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-                )
-                val millis = at.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+            val set = try {
+                Store.todaySet(date)
+            } catch (t: Throwable) {
+                null
+            }
+            if (set == null) continue
+            Reminders.slotsFor(date, set, pre, now).forEach { slot ->
+                val millis = slot.at.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+                val pending = pi(context, slot)
                 try {
-                    am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, millis, pi)
+                    am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, millis, pending)
                 } catch (t: Throwable) {
-                    am.set(AlarmManager.RTC_WAKEUP, millis, pi)
+                    try {
+                        am.set(AlarmManager.RTC_WAKEUP, millis, pending)
+                    } catch (t2: Throwable) {
+                    }
                 }
             }
         }
@@ -69,28 +124,34 @@ object Adhan {
 class AdhanReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val prayer = intent.getStringExtra("prayer") ?: "الصلاة"
+        val reminder = intent.getBooleanExtra("pre", false)
         try {
             Store.init(context)
         } catch (t: Throwable) {
         }
         if (!Store.notifications) return
-        Adhan.ensureChannel(context)
+        Adhan.ensureChannels(context)
         val open = PendingIntent.getActivity(
             context, 0, Intent(context, MainActivity::class.java),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-        val n = NotificationCompat.Builder(context, Adhan.CHANNEL_ID)
+        val channel = if (reminder) Adhan.PRE_CHANNEL_ID else Adhan.CHANNEL_ID
+        val minutes = Store.preAdhanMinutes
+        val title = if (reminder) "باقي $minutes دقيقة على صلاة $prayer" else "حان الآن وقت صلاة $prayer"
+        val text = if (reminder) "استعد للصلاة · مواقيت" else "الله أكبر · مواقيت"
+        val n = NotificationCompat.Builder(context, channel)
             .setSmallIcon(R.drawable.ic_stat_adhan)
-            .setContentTitle("حان الآن وقت صلاة $prayer")
-            .setContentText("الله أكبر · مواقيت")
+            .setContentTitle(title)
+            .setContentText(text)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
-            .setCategory(NotificationCompat.CATEGORY_ALARM)
+            .setCategory(if (reminder) NotificationCompat.CATEGORY_REMINDER else NotificationCompat.CATEGORY_ALARM)
             .setAutoCancel(true)
             .setContentIntent(open)
             .build()
         try {
             val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-            nm.notify(prayer.hashCode(), n)
+            val id = if (reminder) 9000 + prayer.hashCode() else prayer.hashCode()
+            nm.notify(id, n)
         } catch (t: Throwable) {
         }
     }
@@ -98,9 +159,17 @@ class AdhanReceiver : BroadcastReceiver() {
 
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action == Intent.ACTION_BOOT_COMPLETED) {
-            Store.init(context)
-            Adhan.reschedule(context)
+        val action = intent.action ?: return
+        if (action == Intent.ACTION_BOOT_COMPLETED ||
+            action == Intent.ACTION_MY_PACKAGE_REPLACED ||
+            action == Intent.ACTION_TIME_CHANGED ||
+            action == Intent.ACTION_TIMEZONE_CHANGED
+        ) {
+            try {
+                Store.init(context)
+                Adhan.reschedule(context)
+            } catch (t: Throwable) {
+            }
         }
     }
 }
