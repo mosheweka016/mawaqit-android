@@ -6,7 +6,7 @@ import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 import java.time.LocalDate
 
-class Db(context: Context) : SQLiteOpenHelper(context, "mawaqit.db", null, 3) {
+class Db(context: Context) : SQLiteOpenHelper(context, "mawaqit.db", null, 4) {
 
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("CREATE TABLE prayer_settings (id INTEGER PRIMARY KEY CHECK (id = 1), method TEXT, asr_method TEXT, high_lat_rule TEXT, offsets TEXT)")
@@ -20,6 +20,7 @@ class Db(context: Context) : SQLiteOpenHelper(context, "mawaqit.db", null, 3) {
         db.execSQL("CREATE TABLE activity (day TEXT PRIMARY KEY, pages INTEGER, adhkar INTEGER)")
         db.execSQL("CREATE TABLE read_pages (day TEXT, page INTEGER, PRIMARY KEY (day, page))")
         db.execSQL("CREATE TABLE adhkar_fav (item_id TEXT PRIMARY KEY)")
+        db.execSQL("CREATE TABLE tafsir (surah INTEGER, ayah INTEGER, text TEXT, PRIMARY KEY (surah, ayah))")
         db.execSQL("INSERT INTO prayer_settings (id, method, asr_method, high_lat_rule, offsets) VALUES (1, 'egypt', 'shafii', 'none', '{}')")
         db.execSQL("INSERT INTO locations (label, lat, lng, is_default, source) VALUES ('القاهرة، مصر', 30.0444, 31.2357, 1, 'manual')")
         for (p in listOf("fajr", "dhuhr", "asr", "maghrib", "isha")) {
@@ -28,6 +29,12 @@ class Db(context: Context) : SQLiteOpenHelper(context, "mawaqit.db", null, 3) {
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+        if (oldVersion < 4) {
+            try {
+                db.execSQL("CREATE TABLE IF NOT EXISTS tafsir (surah INTEGER, ayah INTEGER, text TEXT, PRIMARY KEY (surah, ayah))")
+            } catch (t: Throwable) {
+            }
+        }
         if (oldVersion < 3) {
             try {
                 db.execSQL("ALTER TABLE reminders ADD COLUMN adhan_enabled INTEGER DEFAULT 1")
@@ -243,6 +250,15 @@ class Db(context: Context) : SQLiteOpenHelper(context, "mawaqit.db", null, 3) {
     fun setReminderEnabled(prayer: String, on: Boolean) {
         writableDatabase.execSQL("UPDATE reminders SET reminder_enabled = ? WHERE prayer = ?", arrayOf(if (on) 1 else 0, prayer))
         writableDatabase.execSQL("INSERT OR IGNORE INTO reminders (prayer, offset_min, enabled, sound, adhan_enabled, reminder_enabled) VALUES (?, 0, 1, 'adhan', 1, ?)", arrayOf(prayer, if (on) 1 else 0))
+    }
+
+    fun tafsir(surah: Int, ayah: Int): String? =
+        readableDatabase.rawQuery("SELECT text FROM tafsir WHERE surah = ? AND ayah = ?", arrayOf(surah.toString(), ayah.toString())).use { c ->
+            if (c.moveToFirst()) c.getString(0) else null
+        }
+
+    fun saveTafsir(surah: Int, ayah: Int, text: String) {
+        writableDatabase.execSQL("INSERT OR REPLACE INTO tafsir (surah, ayah, text) VALUES (?, ?, ?)", arrayOf(surah, ayah, text))
     }
 
     fun clearAll() {

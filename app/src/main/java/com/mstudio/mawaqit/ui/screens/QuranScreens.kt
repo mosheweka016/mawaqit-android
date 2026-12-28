@@ -20,6 +20,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -49,6 +50,7 @@ import com.mstudio.mawaqit.ui.MqType
 import com.mstudio.mawaqit.ui.ProgressBar
 import com.mstudio.mawaqit.ui.TopBar
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
 import androidx.compose.ui.graphics.SolidColor
@@ -204,11 +206,28 @@ fun QuranReaderScreen(surahNumber: Int, startAyah: Int = 0, onBack: () -> Unit) 
     var error by remember { mutableStateOf<String?>(null) }
     var saved by remember { mutableStateOf(false) }
     var fontScale by remember { mutableStateOf(1.0f) }
+    var tafsirAyah by remember { mutableStateOf(0) }
+    var tafsirText by remember { mutableStateOf<String?>(null) }
+    var tafsirLoading by remember { mutableStateOf(false) }
+    var downloading by remember { mutableStateOf(false) }
+    var downloaded by remember { mutableStateOf(false) }
+    var downloadMsg by remember { mutableStateOf<String?>(null) }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+
+    LaunchedEffect(tafsirAyah) {
+        val s = surah
+        if (tafsirAyah > 0 && s != null) {
+            tafsirLoading = true
+            tafsirText = com.mstudio.mawaqit.data.Tafsir.get(context, s.number, tafsirAyah)
+            tafsirLoading = false
+        }
+    }
 
     LaunchedEffect(surahNumber) {
         val s = withContext(Dispatchers.IO) { QuranRepo.surah(context, surahNumber) }
         surah = s
         loading = false
+        downloaded = withContext(Dispatchers.IO) { com.mstudio.mawaqit.data.Audio.isDownloaded(context, surahNumber) }
     }
 
     DisposableEffect(Unit) {
@@ -261,15 +280,28 @@ fun QuranReaderScreen(surahNumber: Int, startAyah: Int = 0, onBack: () -> Unit) 
         }
     }
 
-    fun toggle() {
-        val s = surah ?: return
-        val p = player
-        if (p != null) {
-            if (playing) { runCatching { p.pause() }; playing = false }
-            else { runCatching { p.start() }; playing = true }
-            return
+    fun playLocal(path: String) {
+        try {
+            val p = MediaPlayer()
+            player = p
+            buffering = true
+            error = null
+            p.setOnPreparedListener { buffering = false; it.start(); playing = true }
+            p.setOnCompletionListener { playing = false; buffering = false }
+            p.setOnErrorListener { mp, _, _ ->
+                runCatching { mp.release() }
+                player = null
+                buffering = false
+                playing = false
+                error = "مش عارفين نشغل الملف المحفوظ. جرّب تنزّله تاني."
+                true
+            }
+            p.setDataSource(path)
+            p.prepareAsync()
+        } catch (t: Throwable) {
+            error = "مش عارفين نشغل الملف المحفوظ."
+            buffering = false
         }
-        playFrom(recitationSources(s.number))
     }
 
     val listState = rememberLazyListState()
@@ -289,9 +321,45 @@ fun QuranReaderScreen(surahNumber: Int, startAyah: Int = 0, onBack: () -> Unit) 
         }
     }
 
+    fun toggle() {
+        val s = surah ?: return
+        val p = player
+        if (p != null) {
+            if (playing) { runCatching { p.pause() }; playing = false }
+            else { runCatching { p.start() }; playing = true }
+            return
+        }
+        val local = com.mstudio.mawaqit.data.Audio.file(context, s.number)
+        if (local.exists() && local.length() > 50_000L) {
+            playLocal(local.absolutePath)
+        } else {
+            playFrom(recitationSources(s.number))
+        }
+    }
+
     Column(Modifier.fillMaxSize().padding(horizontal = MqDims.margin)) {
         TopBar(title = surah?.name ?: "القرآن") {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Box(Modifier.size(40.dp).clip(RoundedCornerShape(14.dp)).background(c.surface).border(1.dp, if (downloaded) c.gold.copy(alpha = 0.6f) else c.border, RoundedCornerShape(14.dp)).clickable {
+                    if (downloading) return@clickable
+                    val s = surah ?: return@clickable
+                    if (downloaded) {
+                        com.mstudio.mawaqit.data.Audio.delete(context, s.number)
+                        downloaded = false
+                        downloadMsg = "اتشال الملف من الجهاز."
+                    } else {
+                        downloading = true
+                        downloadMsg = null
+                        scope.launch {
+                            val ok = com.mstudio.mawaqit.data.Audio.download(context, s.number, recitationSources(s.number))
+                            downloading = false
+                            downloaded = ok
+                            downloadMsg = if (ok) "تم تحميل السورة — هتشتغل بدون نت." else "التحميل فشل. جرّب تاني."
+                        }
+                    }
+                }, contentAlignment = Alignment.Center) {
+                    MqIc(if (downloaded) MqIcon.Download else MqIcon.Download, 18.dp, if (downloaded) c.gold else c.textSec)
+                }
                 Box(Modifier.size(40.dp).clip(RoundedCornerShape(14.dp)).background(c.surface).border(1.dp, c.border, RoundedCornerShape(14.dp)).clickable { fontScale = (fontScale - 0.1f).coerceAtLeast(0.8f) }, contentAlignment = Alignment.Center) {
                     MqIc(MqIcon.Minus, 18.dp, c.textSec)
                 }
@@ -325,7 +393,7 @@ fun QuranReaderScreen(surahNumber: Int, startAyah: Int = 0, onBack: () -> Unit) 
                     s.ayahs[i] + " ﴿" + arabicNumeral(i + 1) + "﴾",
                     style = MqType.verse.copy(fontSize = (23 * fontScale).sp, lineHeight = (47 * fontScale).sp),
                     color = c.textPri, textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp).clickable { tafsirAyah = i + 1 }
                 )
             }
             item {
@@ -355,12 +423,17 @@ fun QuranReaderScreen(surahNumber: Int, startAyah: Int = 0, onBack: () -> Unit) 
                                 Text("مشاري راشد العفاسي", style = MqType.body, color = c.textPri)
                                 Text(
                                     when {
+                                        downloading -> "بنزّل السورة…"
                                         buffering -> "بيحمّل التلاوة…"
                                         playing -> "بيشتغل الآن"
-                                        else -> "تلاوة السورة كاملة · محتاجة إنترنت"
+                                        downloaded -> "محفوظة على الجهاز · بتشتغل بدون نت"
+                                        else -> "تلاوة السورة كاملة · اضغط ⬇ لحفظها"
                                     },
                                     style = MqType.label, color = c.textSec
                                 )
+                                if (downloadMsg != null) {
+                                    Text(downloadMsg!!, style = MqType.label, color = c.gold)
+                                }
                             }
                         }
                         if (error != null) {
@@ -380,6 +453,45 @@ fun QuranReaderScreen(surahNumber: Int, startAyah: Int = 0, onBack: () -> Unit) 
             }
         }
     }
+
+    if (tafsirAyah > 0) {
+        TafsirDialog(
+            surahName = surah?.name ?: "",
+            ayah = tafsirAyah,
+            text = tafsirText,
+            loading = tafsirLoading,
+            onClose = { tafsirAyah = 0; tafsirText = null }
+        )
+    }
+}
+
+@Composable
+private fun TafsirDialog(surahName: String, ayah: Int, text: String?, loading: Boolean, onClose: () -> Unit) {
+    val c = LocalMqColors.current
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onClose,
+        confirmButton = {
+            Text("تمام", style = MqType.button, color = c.gold, modifier = Modifier.clickable { onClose() })
+        },
+        title = { Text("تفسير الآية $ayah — $surahName", style = MqType.cardTitle, color = c.textPri) },
+        text = {
+            if (loading) {
+                Text("بنجيب التفسير…", style = MqType.helper, color = c.textSec)
+            } else {
+                androidx.compose.foundation.layout.Box(Modifier.height(320.dp)) {
+                    androidx.compose.foundation.rememberScrollState().let { scroll ->
+                        Text(
+                            text ?: "",
+                            style = MqType.body.copy(fontSize = 15.sp, lineHeight = 26.sp),
+                            color = c.textPri,
+                            modifier = Modifier.verticalScroll(scroll)
+                        )
+                    }
+                }
+            }
+        },
+        containerColor = c.surface
+    )
 }
 
 @Composable
