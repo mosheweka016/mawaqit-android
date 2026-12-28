@@ -69,6 +69,10 @@ object Adhan {
 class AdhanReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val prayer = intent.getStringExtra("prayer") ?: "الصلاة"
+        try {
+            Store.init(context)
+        } catch (t: Throwable) {
+        }
         if (!Store.notifications) return
         Adhan.ensureChannel(context)
         val open = PendingIntent.getActivity(

@@ -222,9 +222,9 @@ fun QuranReaderScreen(surahNumber: Int, onBack: () -> Unit) {
                     buildString {
                         surah.ayahs.forEachIndexed { i, a ->
                             append(a)
-                            append(" ")
+                            append(" ﴿")
                             append(arabicNumeral(i + 1))
-                            append(" ")
+                            append("﴾ ")
                         }
                     },
                     style = MqType.verse.copy(fontSize = (23 * fontScale).sp, lineHeight = (47 * fontScale).sp),
