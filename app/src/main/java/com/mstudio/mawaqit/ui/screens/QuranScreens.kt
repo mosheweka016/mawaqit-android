@@ -59,7 +59,7 @@ private fun arabicNumeral(n: Int): String {
 }
 
 @Composable
-fun QuranScreen(onOpenSurah: (Int) -> Unit) {
+fun QuranScreen(onOpenSurah: (Int, Int) -> Unit) {
     val c = LocalMqColors.current
     val context = LocalContext.current
     var surahs by remember { mutableStateOf<List<Surah>>(emptyList()) }
@@ -125,7 +125,7 @@ fun QuranScreen(onOpenSurah: (Int) -> Unit) {
                     item { Text("${results.size} نتيجة", style = MqType.label, color = c.textSec); Spacer(Modifier.height(8.dp)) }
                     items(results.size) { idx ->
                         val (s2, ayahNo) = results[idx]
-                        MqCard(Modifier.fillMaxWidth().padding(bottom = 8.dp), onClick = { onOpenSurah(s2.number) }) {
+                        MqCard(Modifier.fillMaxWidth().padding(bottom = 8.dp), onClick = { onOpenSurah(s2.number, if (ayahNo > 0) ayahNo else 1) }) {
                             Column(Modifier.fillMaxWidth()) {
                                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                     Text(s2.name, style = MqType.cardTitle, color = c.textPri, modifier = Modifier.weight(1f), textAlign = TextAlign.Start)
@@ -151,7 +151,7 @@ fun QuranScreen(onOpenSurah: (Int) -> Unit) {
                     Row(
                         Modifier.fillMaxWidth().padding(bottom = 6.dp).clip(RoundedCornerShape(16.dp))
                             .background(c.surface).border(1.dp, c.border, RoundedCornerShape(16.dp))
-                            .clickable { onOpenSurah(s.number) }.padding(horizontal = 14.dp, vertical = 12.dp),
+                            .clickable { onOpenSurah(s.number, 1) }.padding(horizontal = 14.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Box(Modifier.size(34.dp).clip(RoundedCornerShape(11.dp)).background(c.gold.copy(alpha = 0.12f)), contentAlignment = Alignment.Center) {
@@ -193,7 +193,7 @@ private fun recitationSources(surah: Int): List<String> {
 }
 
 @Composable
-fun QuranReaderScreen(surahNumber: Int, onBack: () -> Unit) {
+fun QuranReaderScreen(surahNumber: Int, startAyah: Int = 0, onBack: () -> Unit) {
     val c = LocalMqColors.current
     val context = LocalContext.current
     var surah by remember { mutableStateOf<Surah?>(null) }
@@ -273,6 +273,10 @@ fun QuranReaderScreen(surahNumber: Int, onBack: () -> Unit) {
     }
 
     val listState = rememberLazyListState()
+    LaunchedEffect(surah?.number, startAyah) {
+        val s = surah ?: return@LaunchedEffect
+        if (startAyah > 1) listState.scrollToItem((startAyah - 1).coerceIn(0, (s.ayahs.size - 1).coerceAtLeast(0)))
+    }
     LaunchedEffect(surah?.number) {
         snapshotFlow { listState.firstVisibleItemIndex }.collect { idx ->
             val s = surah ?: return@collect

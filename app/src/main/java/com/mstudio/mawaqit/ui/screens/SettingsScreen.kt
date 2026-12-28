@@ -62,6 +62,42 @@ fun SettingsScreen(
     var showPre by remember { mutableStateOf(false) }
     var confirmClear by remember { mutableStateOf(false) }
     var confirmDeleteAccount by remember { mutableStateOf(false) }
+    var locating by remember { mutableStateOf(false) }
+    var locationMsg by remember { mutableStateOf<String?>(null) }
+    val locationPermission = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) locateNow(ctx) { ok, lat, lng ->
+            locating = false
+            if (ok) {
+                Store.useGpsLocation(lat, lng)
+                locationMsg = "تم تحديد موقعك."
+            } else {
+                locationMsg = "مش لاقيين موقعك. اتأكد إن الـGPS شغال وجرّب تاني."
+            }
+        } else {
+            locating = false
+            locationMsg = "من غير إذن الموقع مش هنقدر نحدده."
+        }
+    }
+    val locate: () -> Unit = {
+        val granted = androidx.core.content.ContextCompat.checkSelfPermission(ctx, android.Manifest.permission.ACCESS_FINE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        if (granted) {
+            locating = true
+            locationMsg = null
+            locateNow(ctx) { ok, lat, lng ->
+                locating = false
+                if (ok) {
+                    Store.useGpsLocation(lat, lng)
+                    locationMsg = "تم تحديد موقعك."
+                } else {
+                    locationMsg = "مش لاقيين موقعك. اتأكد إن الـGPS شغال وجرّب تاني."
+                }
+            }
+        } else {
+            locationPermission.launch(android.Manifest.permission.ACCESS_FINE_LOCATION)
+        }
+    }
     var showAbout by remember { mutableStateOf(false) }
     val ctx = androidx.compose.ui.platform.LocalContext.current
     var importResult by remember { mutableStateOf<String?>(null) }
@@ -97,6 +133,8 @@ fun SettingsScreen(
                 ListRow(MqIcon.Clock, "المذهب", value = Store.asr.label, onClick = { showAsr = true })
                 Sep()
                 ListRow(MqIcon.Pin, "الموقع", value = Store.cityLabel.substringBefore("،"), onClick = { showCity = true })
+                Sep()
+                ListRow(MqIcon.Compass, "حدد موقعي", subtitle = locationMsg ?: if (locating) "بندور على موقعك…" else "باستخدام GPS الجهاز", onClick = { locate() })
             }
         }
         Spacer(Modifier.height(16.dp))
@@ -257,6 +295,61 @@ fun SettingsScreen(
             onConfirm = { Store.db.clearAll(); confirmClear = false; onClearData() },
             onCancel = { confirmClear = false }
         )
+    }
+}
+
+/** Reads the device location once: last known fix first, otherwise a single fresh update with a timeout. */
+private fun locateNow(ctx: android.content.Context, onDone: (Boolean, Double, Double) -> Unit) {
+    try {
+        val lm = ctx.getSystemService(android.content.Context.LOCATION_SERVICE) as android.location.LocationManager
+        var best: android.location.Location? = null
+        for (provider in listOf(android.location.LocationManager.GPS_PROVIDER, android.location.LocationManager.NETWORK_PROVIDER)) {
+            try {
+                val l = lm.getLastKnownLocation(provider)
+                if (l != null && (best == null || l.time > best!!.time)) best = l
+            } catch (t: Throwable) {
+            }
+        }
+        if (best != null) {
+            onDone(true, best!!.latitude, best!!.longitude)
+            return
+        }
+        var done = false
+        val listener = object : android.location.LocationListener {
+            override fun onLocationChanged(location: android.location.Location) {
+                if (done) return
+                done = true
+                try { lm.removeUpdates(this) } catch (t: Throwable) {}
+                onDone(true, location.latitude, location.longitude)
+            }
+        }
+        val handler = android.os.Handler(android.os.Looper.getMainLooper())
+        handler.postDelayed({
+            if (!done) {
+                done = true
+                try { lm.removeUpdates(listener) } catch (t: Throwable) {}
+                onDone(false, 0.0, 0.0)
+            }
+        }, 15000)
+        var requested = false
+        try {
+            lm.requestSingleUpdate(android.location.LocationManager.NETWORK_PROVIDER, listener, android.os.Looper.getMainLooper())
+            requested = true
+        } catch (t: Throwable) {
+        }
+        if (!requested) {
+            try {
+                lm.requestSingleUpdate(android.location.LocationManager.GPS_PROVIDER, listener, android.os.Looper.getMainLooper())
+                requested = true
+            } catch (t: Throwable) {
+            }
+        }
+        if (!requested) {
+            done = true
+            onDone(false, 0.0, 0.0)
+        }
+    } catch (t: Throwable) {
+        onDone(false, 0.0, 0.0)
     }
 }
 

@@ -202,6 +202,18 @@ class Db(context: Context) : SQLiteOpenHelper(context, "mawaqit.db", null, 3) {
         return !exists
     }
 
+    fun setBookmarkNote(surah: Int, ayah: Int, note: String) {
+        writableDatabase.execSQL("UPDATE bookmarks SET note = ? WHERE surah = ? AND ayah = ?", arrayOf(note, surah, ayah))
+    }
+
+    fun bookmarksWithNotes(): List<Triple<Int, Int, String>> {
+        val out = ArrayList<Triple<Int, Int, String>>()
+        readableDatabase.rawQuery("SELECT surah, ayah, COALESCE(note, '') FROM bookmarks ORDER BY created_at DESC, surah, ayah", null).use { c ->
+            while (c.moveToNext()) out.add(Triple(c.getInt(0), c.getInt(1), c.getString(2) ?: ""))
+        }
+        return out
+    }
+
     fun isBookmarked(surah: Int, ayah: Int): Boolean =
         readableDatabase.rawQuery("SELECT 1 FROM bookmarks WHERE surah = ? AND ayah = ?", arrayOf(surah.toString(), ayah.toString())).use { it.count > 0 }
 

@@ -3,6 +3,13 @@ package com.mstudio.mawaqit.ui.screens
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -34,20 +41,16 @@ import com.mstudio.mawaqit.ui.MqType
 import com.mstudio.mawaqit.ui.TopBar
 
 @Composable
-fun BookmarksScreen(onBack: () -> Unit, onOpen: (Int) -> Unit) {
+fun BookmarksScreen(onBack: () -> Unit, onOpen: (Int, Int) -> Unit) {
     val c = LocalMqColors.current
     val context = LocalContext.current
     val surahs = remember { QuranRepo.all(context) }
-    val items = remember {
-        val out = ArrayList<Triple<Int, Int, String>>()
-        try {
-            Store.db.readableDatabase.rawQuery("SELECT surah, ayah FROM bookmarks ORDER BY created_at DESC", null).use { cur ->
-                while (cur.moveToNext()) out.add(Triple(cur.getInt(0), cur.getInt(1), ""))
-            }
-        } catch (t: Throwable) {
-        }
-        out
+    var reload by remember { mutableStateOf(0) }
+    val items = remember(reload) {
+        try { Store.db.bookmarksWithNotes() } catch (t: Throwable) { ArrayList<Triple<Int, Int, String>>() }
     }
+    var editing by remember { mutableStateOf<Pair<Int, Int>?>(null) }
+    var noteText by remember { mutableStateOf("") }
 
     Column(Modifier.fillMaxWidth().padding(horizontal = MqDims.margin)) {
         TopBar(title = "المحفوظات") {
@@ -69,7 +72,7 @@ fun BookmarksScreen(onBack: () -> Unit, onOpen: (Int) -> Unit) {
         items.forEach { item ->
             val surah = surahs.firstOrNull { it.number == item.first }
             val text = surah?.ayahs?.getOrNull(item.second - 1) ?: ""
-            MqCard(Modifier.fillMaxWidth().padding(bottom = 8.dp), onClick = { onOpen(item.first) }) {
+            MqCard(Modifier.fillMaxWidth().padding(bottom = 8.dp), onClick = { onOpen(item.first, item.second) }) {
                 Column(Modifier.fillMaxWidth()) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Text(surah?.name ?: "سورة ${item.first}", style = MqType.cardTitle, color = c.textPri, modifier = Modifier.weight(1f), textAlign = TextAlign.Start)
@@ -77,10 +80,49 @@ fun BookmarksScreen(onBack: () -> Unit, onOpen: (Int) -> Unit) {
                     }
                     Spacer(Modifier.height(6.dp))
                     Text(text, style = MqType.verse.copy(fontSize = 17.sp, lineHeight = 32.sp), color = c.textSec, maxLines = 2, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+                    Spacer(Modifier.height(6.dp))
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            if (item.third.isBlank()) "أضف ملاحظة" else item.third,
+                            style = MqType.label,
+                            color = if (item.third.isBlank()) c.textTer else c.textSec,
+                            maxLines = 2,
+                            modifier = Modifier.weight(1f).clickable {
+                                editing = item.first to item.second
+                                noteText = item.third
+                            }
+                        )
+                        Text("افتح الآية", style = MqType.label, color = c.gold, modifier = Modifier.clickable { onOpen(item.first, item.second) })
+                    }
                 }
             }
         }
         Spacer(Modifier.height(12.dp))
+    }
+
+    val target = editing
+    if (target != null) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { editing = null },
+            confirmButton = {
+                Text("حفظ", style = MqType.button, color = c.gold, modifier = Modifier.clickable {
+                    Store.db.setBookmarkNote(target.first, target.second, noteText.trim())
+                    editing = null
+                    reload++
+                })
+            },
+            dismissButton = { Text("إلغاء", style = MqType.button, color = c.textSec, modifier = Modifier.clickable { editing = null }) },
+            title = { Text("ملاحظة على الآية", style = MqType.cardTitle, color = c.textPri) },
+            text = {
+                androidx.compose.foundation.text.BasicTextField(
+                    value = noteText,
+                    onValueChange = { noteText = it },
+                    textStyle = MqType.body.copy(color = c.textPri),
+                    modifier = Modifier.fillMaxWidth()
+                )
+            },
+            containerColor = c.surface
+        )
     }
 }
 

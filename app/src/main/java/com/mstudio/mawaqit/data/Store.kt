@@ -159,6 +159,15 @@ object Store {
         db.setDefaultLocation(c.label, c.lat, c.lng, "manual")
         rescheduleAlarms()
     }
+    fun useGpsLocation(lat: Double, lng: Double) {
+        val label = "موقعي الحالي"
+        cityLabel = label
+        this.lat = lat
+        this.lng = lng
+        try { db.setDefaultLocation(label, lat, lng, "gps") } catch (t: Throwable) {}
+        rescheduleAlarms()
+    }
+
     fun useGuest(v: Boolean) { guest = v; prefs.edit().putBoolean("guest", v).apply() }
     fun setName(v: String) { userName = v; prefs.edit().putString("name", v).apply() }
     fun markEntered() { prefs.edit().putBoolean("entered", true).apply() }

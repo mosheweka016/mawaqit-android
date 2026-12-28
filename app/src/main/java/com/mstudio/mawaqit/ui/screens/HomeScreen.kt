@@ -51,7 +51,7 @@ import java.time.LocalDateTime
 import java.util.Locale
 
 @Composable
-fun HomeScreen(onOpenQuran: () -> Unit, onOpenAdhkar: () -> Unit, onOpenQibla: () -> Unit, onOpenSettings: () -> Unit, onOpenProfile: () -> Unit = {}) {
+fun HomeScreen(onOpenQuran: () -> Unit, onOpenAdhkar: () -> Unit, onOpenQibla: () -> Unit, onOpenSettings: () -> Unit, onOpenProfile: () -> Unit = {}, onOpenCalendar: () -> Unit = {}) {
     var toolsOpen by remember { mutableStateOf(false) }
     val c = LocalMqColors.current
     val today = remember { LocalDate.now() }
@@ -100,7 +100,11 @@ fun HomeScreen(onOpenQuran: () -> Unit, onOpenAdhkar: () -> Unit, onOpenQibla: (
             }
         }
         Spacer(Modifier.height(18.dp))
-        Text(Hijri.of(today), style = MqType.hero.copy(fontSize = 30.sp), color = c.textPri)
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clickable { onOpenCalendar() }) {
+            Text(Hijri.of(today), style = MqType.hero.copy(fontSize = 30.sp), color = c.textPri)
+            Spacer(Modifier.width(8.dp))
+            MqIc(MqIcon.Chevron, 14.dp, c.textTer)
+        }
         Spacer(Modifier.height(4.dp))
         Text("${Hijri.weekday(today)}، ${Hijri.gregorian(today)} · ${Store.cityLabel.substringBefore("،")}",
             style = MqType.helper, color = c.textSec)

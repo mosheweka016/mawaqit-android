@@ -42,6 +42,7 @@ import com.mstudio.mawaqit.ui.screens.AdhkarScreen
 import com.mstudio.mawaqit.ui.screens.BookmarksScreen
 import com.mstudio.mawaqit.ui.screens.ErrorScreen
 import com.mstudio.mawaqit.ui.screens.AdhkarReaderScreen
+import com.mstudio.mawaqit.ui.screens.HijriCalendarScreen
 import com.mstudio.mawaqit.ui.screens.HomeScreen
 import com.mstudio.mawaqit.ui.screens.LoginScreen
 import com.mstudio.mawaqit.ui.screens.ProfileScreen
@@ -58,6 +59,7 @@ fun AppRoot(startEntered: Boolean, googleReady: Boolean) {
     var tab by remember { mutableStateOf(0) }
     var route by remember { mutableStateOf<String?>(null) }
     var routeArg by remember { mutableStateOf(0) }
+    var routeAyah by remember { mutableStateOf(0) }
 
     val tabs = listOf(
         Tab("الرئيسية", MqIcon.Home),
@@ -136,8 +138,9 @@ fun AppRoot(startEntered: Boolean, googleReady: Boolean) {
                                 accountBusy = googleBusy,
                                 accountMessage = accountMsg
                             )
-                            route == "reader" -> QuranReaderScreen(surahNumber = routeArg, onBack = { route = null })
-                            route == "bookmarks" -> BookmarksScreen(onBack = { route = null }, onOpen = { n -> routeArg = n; route = "reader" })
+                            route == "reader" -> QuranReaderScreen(surahNumber = routeArg, startAyah = routeAyah, onBack = { route = null })
+                            route == "bookmarks" -> BookmarksScreen(onBack = { route = null }, onOpen = { n, a -> routeArg = n; routeAyah = a; route = "reader" })
+                            route == "calendar" -> HijriCalendarScreen(onBack = { route = null })
                             route == "adhkar" -> AdhkarReaderScreen(categoryId = if (routeArg == 0) "morning" else "evening", onBack = { route = null })
                             else -> when (tab) {
                                 0 -> if (Store.todaySet().fajr.isNaN()) {
@@ -147,10 +150,11 @@ fun AppRoot(startEntered: Boolean, googleReady: Boolean) {
                                     onOpenAdhkar = { tab = 3 },
                                     onOpenQibla = { tab = 1 },
                                     onOpenSettings = { route = "settings" },
-                                    onOpenProfile = { tab = 4 }
+                                    onOpenProfile = { tab = 4 },
+                                    onOpenCalendar = { route = "calendar" }
                                 ) }
                                 1 -> Scrollable { QiblaScreen() }
-                                2 -> QuranScreen(onOpenSurah = { n -> routeArg = n; route = "reader" })
+                                2 -> QuranScreen(onOpenSurah = { n, a -> routeArg = n; routeAyah = a; route = "reader" })
                                 3 -> Scrollable { AdhkarScreen(onOpenCategory = { id -> routeArg = if (id == "evening") 1 else 0; route = "adhkar" }) }
                                 else -> Scrollable { ProfileScreen(onOpenSettings = { route = "settings" }, onOpenBookmarks = { route = "bookmarks" }) }
                             }

@@ -54,12 +54,22 @@ import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
+/** Low-pass filter on the compass, following the short way round the circle. */
+private fun smoothHeading(prev: Float?, raw: Float): Float {
+    if (prev == null) return raw
+    var d = raw - prev
+    if (d > 180f) d -= 360f
+    if (d < -180f) d += 360f
+    return ((prev + d * 0.18f) + 360f) % 360f
+}
+
 @Composable
 fun QiblaScreen() {
     val c = LocalMqColors.current
     val context = LocalContext.current
     var heading by remember { mutableStateOf<Float?>(null) }
     var hasSensor by remember { mutableStateOf(true) }
+    var accuracy by remember { mutableStateOf(3) }
 
     DisposableEffect(Unit) {
         val sm = context.getSystemService(Context.SENSOR_SERVICE) as SensorManager
@@ -78,16 +88,18 @@ fun QiblaScreen() {
                     val r = FloatArray(9); val o = FloatArray(3)
                     SensorManager.getRotationMatrixFromVector(r, event.values)
                     SensorManager.getOrientation(r, o)
-                    heading = ((Math.toDegrees(o[0].toDouble()) + 360) % 360).toFloat()
+                    heading = smoothHeading(heading, ((Math.toDegrees(o[0].toDouble()) + 360) % 360).toFloat())
                 } else if (hasGravity && hasGeomag) {
                     val r = FloatArray(9); val o = FloatArray(3)
                     if (SensorManager.getRotationMatrix(r, null, gravity, geomag)) {
                         SensorManager.getOrientation(r, o)
-                        heading = ((Math.toDegrees(o[0].toDouble()) + 360) % 360).toFloat()
+                        heading = smoothHeading(heading, ((Math.toDegrees(o[0].toDouble()) + 360) % 360).toFloat())
                     }
                 }
             }
-            override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
+            override fun onAccuracyChanged(sensor: Sensor?, acc: Int) {
+                if (sensor?.type == Sensor.TYPE_MAGNETIC_FIELD) accuracy = acc
+            }
         }
         val a = if (rot != null) sm.registerListener(listener, rot, SensorManager.SENSOR_DELAY_UI) else false
         val b = sm.registerListener(listener, acc, SensorManager.SENSOR_DELAY_UI)
@@ -114,6 +126,13 @@ fun QiblaScreen() {
         Spacer(Modifier.height(2.dp))
         Text("${Store.cityLabel} · ${String.format(java.util.Locale.US, "%.2f", Store.lat)}°N, ${String.format(java.util.Locale.US, "%.2f", Store.lng)}°E",
             style = MqType.helper, color = c.textSec, textAlign = TextAlign.Center)
+        if (accuracy <= 2 && hasSensor) {
+            Spacer(Modifier.height(6.dp))
+            Text(
+                "قراءة البوصلة ضعيفة — حرّك الموبايل على شكل رقم ٨ كام مرة وابعد عن المعدن، وبعدها هتظبط.",
+                style = MqType.label, color = c.gold, textAlign = TextAlign.Center
+            )
+        }
         Spacer(Modifier.height(18.dp))
 
         Box(Modifier.size(300.dp), contentAlignment = Alignment.Center) {
