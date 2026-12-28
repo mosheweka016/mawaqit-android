@@ -24,6 +24,7 @@ jobs:
         run: |
           if [ -n "$KEYSTORE_BASE64" ]; then
             echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+            export MAWAQIT_KEYSTORE="$RUNNER_TEMP/release.jks"
             echo "MAWAQIT_KEYSTORE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
           fi
           gradle :app:assembleRelease --no-daemon
