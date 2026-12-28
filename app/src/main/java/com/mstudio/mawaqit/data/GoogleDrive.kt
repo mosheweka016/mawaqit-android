@@ -86,7 +86,7 @@ object GoogleDrive {
         return text
     }
 
-    private fun findFileId(token: String): String? = withContext(Dispatchers.IO) {
+    private suspend fun findFileId(token: String): String? = withContext(Dispatchers.IO) {
         val q = URLEncoder.encode("name='$FILE_NAME' and trashed=false", "UTF-8")
         val c = open("https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&fields=files(id,modifiedTime)&q=$q", token, "GET")
         val body = read(c)
