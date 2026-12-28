@@ -25,7 +25,7 @@ object Store {
     var notifications by mutableStateOf(true)
     var preAdhanMinutes by mutableStateOf(10)
     var guest by mutableStateOf(true)
-    var userName by mutableStateOf("محمد شويقة")
+    var userName by mutableStateOf("زائر")
     var systemDark by mutableStateOf(true)
 
     fun init(context: Context) {
@@ -42,7 +42,7 @@ object Store {
         notifications = prefs.getBoolean("notifications", true)
         preAdhanMinutes = prefs.getInt("pre_adhan", 10)
         guest = prefs.getBoolean("guest", true)
-        userName = prefs.getString("name", "محمد شويقة") ?: "محمد شويقة"
+        userName = prefs.getString("name", "زائر") ?: "زائر"
     }
 
     val isDark: Boolean get() = when (themeMode) {

@@ -88,7 +88,7 @@ fun AppRoot(startEntered: Boolean, googleReady: Boolean) {
                                     onOpenProfile = { tab = 4 }
                                 ) }
                                 1 -> Scrollable { QiblaScreen() }
-                                2 -> Scrollable { QuranScreen(onOpenSurah = { n -> routeArg = n; route = "reader" }) }
+                                2 -> QuranScreen(onOpenSurah = { n -> routeArg = n; route = "reader" })
                                 3 -> Scrollable { AdhkarScreen(onOpenCategory = { id -> routeArg = if (id == "evening") 1 else 0; route = "adhkar" }) }
                                 else -> Scrollable { ProfileScreen(onOpenSettings = { route = "settings" }, onOpenBookmarks = { route = "bookmarks" }) }
                             }
