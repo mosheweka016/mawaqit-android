@@ -150,7 +150,10 @@ object Store {
 
     private fun rescheduleAlarms() {
         try {
-            if (::appContext.isInitialized) com.mstudio.mawaqit.notify.Adhan.reschedule(appContext)
+            if (::appContext.isInitialized) {
+                com.mstudio.mawaqit.notify.Adhan.reschedule(appContext)
+                com.mstudio.mawaqit.notify.refreshWidgets(appContext)
+            }
         } catch (t: Throwable) {
         }
     }
