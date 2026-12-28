@@ -1,0 +1,206 @@
+package com.mstudio.mawaqit.data
+
+import android.content.ContentValues
+import android.content.Context
+import android.database.sqlite.SQLiteDatabase
+import android.database.sqlite.SQLiteOpenHelper
+import java.time.LocalDate
+
+class Db(context: Context) : SQLiteOpenHelper(context, "mawaqit.db", null, 2) {
+
+    override fun onCreate(db: SQLiteDatabase) {
+        db.execSQL("CREATE TABLE prayer_settings (id INTEGER PRIMARY KEY CHECK (id = 1), method TEXT, asr_method TEXT, high_lat_rule TEXT, offsets TEXT)")
+        db.execSQL("CREATE TABLE locations (id INTEGER PRIMARY KEY AUTOINCREMENT, label TEXT, lat REAL, lng REAL, is_default INTEGER, source TEXT)")
+        db.execSQL("CREATE TABLE reminders (prayer TEXT PRIMARY KEY, offset_min INTEGER, enabled INTEGER, sound TEXT)")
+        db.execSQL("CREATE TABLE adhkar_progress (category_id TEXT, item_id TEXT, count INTEGER, day TEXT, PRIMARY KEY (category_id, item_id, day))")
+        db.execSQL("CREATE TABLE bookmarks (surah INTEGER, ayah INTEGER, note TEXT, created_at TEXT, PRIMARY KEY (surah, ayah))")
+        db.execSQL("CREATE TABLE reading_progress (surah INTEGER PRIMARY KEY, ayah INTEGER, updated_at TEXT)")
+        db.execSQL("CREATE TABLE prayer_log (prayer TEXT, day TEXT, status TEXT, PRIMARY KEY (prayer, day))")
+        db.execSQL("CREATE TABLE daily_cache (day TEXT PRIMARY KEY, prayer_times TEXT, fetched_at TEXT)")
+        db.execSQL("CREATE TABLE activity (day TEXT PRIMARY KEY, pages INTEGER, adhkar INTEGER)")
+        db.execSQL("CREATE TABLE read_pages (day TEXT, page INTEGER, PRIMARY KEY (day, page))")
+        db.execSQL("CREATE TABLE adhkar_fav (item_id TEXT PRIMARY KEY)")
+        db.execSQL("INSERT INTO prayer_settings (id, method, asr_method, high_lat_rule, offsets) VALUES (1, 'egypt', 'shafii', 'none', '{}')")
+        db.execSQL("INSERT INTO locations (label, lat, lng, is_default, source) VALUES ('القاهرة، مصر', 30.0444, 31.2357, 1, 'manual')")
+        for (p in listOf("fajr", "dhuhr", "asr", "maghrib", "isha")) {
+            db.execSQL("INSERT INTO reminders (prayer, offset_min, enabled, sound) VALUES ('$p', 0, 1, 'adhan')")
+        }
+    }
+
+    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+        if (oldVersion < 2) {
+            db.execSQL("CREATE TABLE IF NOT EXISTS read_pages (day TEXT, page INTEGER, PRIMARY KEY (day, page))")
+            db.execSQL("CREATE TABLE IF NOT EXISTS adhkar_fav (item_id TEXT PRIMARY KEY)")
+        }
+    }
+
+    fun toggleFav(itemId: String): Boolean {
+        val db = writableDatabase
+        val exists = db.rawQuery("SELECT 1 FROM adhkar_fav WHERE item_id = ?", arrayOf(itemId)).use { it.count > 0 }
+        if (exists) db.execSQL("DELETE FROM adhkar_fav WHERE item_id = ?", arrayOf(itemId))
+        else db.execSQL("INSERT OR REPLACE INTO adhkar_fav (item_id) VALUES (?)", arrayOf(itemId))
+        return !exists
+    }
+
+    fun isFav(itemId: String): Boolean =
+        readableDatabase.rawQuery("SELECT 1 FROM adhkar_fav WHERE item_id = ?", arrayOf(itemId)).use { it.count > 0 }
+
+    fun favIds(): Set<String> {
+        val out = HashSet<String>()
+        readableDatabase.rawQuery("SELECT item_id FROM adhkar_fav", null).use { c ->
+            while (c.moveToNext()) out.add(c.getString(0))
+        }
+        return out
+    }
+
+    fun setting(key: String, def: String): String {
+        readableDatabase.rawQuery("SELECT $key FROM prayer_settings WHERE id = 1", null).use { c ->
+            return if (c.moveToFirst() && c.getString(0) != null) c.getString(0) else def
+        }
+    }
+
+    fun setSetting(key: String, value: String) {
+        writableDatabase.execSQL("UPDATE prayer_settings SET $key = ? WHERE id = 1", arrayOf(value))
+    }
+
+    fun defaultLocation(): Triple<String, Double, Double> {
+        readableDatabase.rawQuery("SELECT label, lat, lng FROM locations WHERE is_default = 1 LIMIT 1", null).use { c ->
+            if (c.moveToFirst()) return Triple(c.getString(0), c.getDouble(1), c.getDouble(2))
+        }
+        return Triple("القاهرة، مصر", 30.0444, 31.2357)
+    }
+
+    fun setDefaultLocation(label: String, lat: Double, lng: Double, source: String) {
+        val db = writableDatabase
+        db.execSQL("UPDATE locations SET is_default = 0")
+        db.execSQL("DELETE FROM locations WHERE label = ?", arrayOf(label))
+        db.execSQL("INSERT INTO locations (label, lat, lng, is_default, source) VALUES (?, ?, ?, 1, ?)", arrayOf(label, lat, lng, source))
+        db.execSQL("DELETE FROM daily_cache")
+    }
+
+    fun addDhikr(categoryId: String, itemId: String, delta: Int, day: String) {
+        val db = writableDatabase
+        db.execSQL("INSERT INTO adhkar_progress (category_id, item_id, count, day) VALUES (?, ?, ?, ?) ON CONFLICT(category_id, item_id, day) DO UPDATE SET count = count + ?", arrayOf(categoryId, itemId, delta, day, delta))
+        bumpActivity(day, adhkar = delta)
+    }
+
+    fun dhikrCount(categoryId: String, itemId: String, day: String): Int {
+        readableDatabase.rawQuery("SELECT count FROM adhkar_progress WHERE category_id = ? AND item_id = ? AND day = ?", arrayOf(categoryId, itemId, day)).use { c ->
+            return if (c.moveToFirst()) c.getInt(0) else 0
+        }
+    }
+
+    fun dhikrDoneToday(categoryId: String, day: String): Int {
+        readableDatabase.rawQuery("SELECT item_id FROM adhkar_progress WHERE category_id = ? AND day = ? AND count > 0", arrayOf(categoryId, day)).use { c ->
+            return c.count
+        }
+    }
+
+    fun dhikrTotalThisMonth(prefix: String): Int {
+        readableDatabase.rawQuery("SELECT COALESCE(SUM(count),0) FROM adhkar_progress WHERE day LIKE ?", arrayOf("$prefix%")).use { c ->
+            return if (c.moveToFirst()) c.getInt(0) else 0
+        }
+    }
+
+    private fun bumpActivity(day: String, pages: Int = 0, adhkar: Int = 0) {
+        writableDatabase.execSQL(
+            "INSERT INTO activity (day, pages, adhkar) VALUES (?, ?, ?) ON CONFLICT(day) DO UPDATE SET pages = pages + ?, adhkar = adhkar + ?",
+            arrayOf(day, pages, adhkar, pages, adhkar)
+        )
+    }
+
+    fun addPages(day: String, pages: Int) = bumpActivity(day, pages = pages)
+
+    /** Records the mushaf pages of an opened surah; returns how many were new today. */
+    fun markPages(day: String, pages: List<Int>): Int {
+        var added = 0
+        for (p in pages.distinct()) {
+            try {
+                writableDatabase.execSQL("INSERT OR IGNORE INTO read_pages (day, page) VALUES (?, ?)", arrayOf(day, p))
+                added++
+            } catch (t: Throwable) {
+            }
+        }
+        if (added > 0) bumpActivity(day, pages = added)
+        return added
+    }
+
+    fun pagesReadThisMonth(prefix: String): Int {
+        readableDatabase.rawQuery("SELECT COUNT(*) FROM read_pages WHERE day LIKE ?", arrayOf("$prefix%")).use { c ->
+            return if (c.moveToFirst()) c.getInt(0) else 0
+        }
+    }
+
+    fun allRows(table: String, columns: List<String>): List<List<String>> {
+        val out = ArrayList<List<String>>()
+        readableDatabase.rawQuery("SELECT ${columns.joinToString(",")} FROM $table", null).use { c ->
+            while (c.moveToNext()) {
+                out.add(columns.indices.map { i -> if (c.isNull(i)) "" else c.getString(i) })
+            }
+        }
+        return out
+    }
+
+    fun insertRow(table: String, columns: List<String>, values: List<String>) {
+        val placeholders = columns.joinToString(",") { "?" }
+        writableDatabase.execSQL("INSERT OR REPLACE INTO $table (${columns.joinToString(",")}) VALUES ($placeholders)", values.toTypedArray())
+    }
+
+    fun pagesThisMonth(prefix: String): Int {
+        readableDatabase.rawQuery("SELECT COALESCE(SUM(pages),0) FROM activity WHERE day LIKE ?", arrayOf("$prefix%")).use { c ->
+            return if (c.moveToFirst()) c.getInt(0) else 0
+        }
+    }
+
+    fun activityMap(since: String): Map<String, Int> {
+        val out = HashMap<String, Int>()
+        readableDatabase.rawQuery("SELECT day, pages + adhkar FROM activity WHERE day >= ? ORDER BY day", arrayOf(since)).use { c ->
+            while (c.moveToNext()) out[c.getString(0)] = c.getInt(1)
+        }
+        return out
+    }
+
+    fun streak(today: LocalDate): Int {
+        val map = activityMap(today.minusDays(60).toString())
+        var d = today
+        var n = 0
+        while (true) {
+            val v = map[d.toString()] ?: 0
+            if (v <= 0) break
+            n++
+            d = d.minusDays(1)
+        }
+        return n
+    }
+
+    fun toggleBookmark(surah: Int, ayah: Int): Boolean {
+        val db = writableDatabase
+        val exists = db.rawQuery("SELECT 1 FROM bookmarks WHERE surah = ? AND ayah = ?", arrayOf(surah.toString(), ayah.toString())).use { it.count > 0 }
+        if (exists) db.execSQL("DELETE FROM bookmarks WHERE surah = ? AND ayah = ?", arrayOf(surah, ayah))
+        else {
+            val cv = ContentValues().apply {
+                put("surah", surah); put("ayah", ayah); put("note", ""); put("created_at", LocalDate.now().toString())
+            }
+            db.insert("bookmarks", null, cv)
+        }
+        return !exists
+    }
+
+    fun isBookmarked(surah: Int, ayah: Int): Boolean =
+        readableDatabase.rawQuery("SELECT 1 FROM bookmarks WHERE surah = ? AND ayah = ?", arrayOf(surah.toString(), ayah.toString())).use { it.count > 0 }
+
+    fun bookmarkCount(): Int =
+        readableDatabase.rawQuery("SELECT COUNT(*) FROM bookmarks", null).use { if (it.moveToFirst()) it.getInt(0) else 0 }
+
+    fun setReadingProgress(surah: Int, ayah: Int) {
+        writableDatabase.execSQL("INSERT INTO reading_progress (surah, ayah, updated_at) VALUES (?, ?, ?) ON CONFLICT(surah) DO UPDATE SET ayah = ?, updated_at = ?",
+            arrayOf(surah, ayah, LocalDate.now().toString(), ayah, LocalDate.now().toString()))
+    }
+
+    fun clearAll() {
+        val db = writableDatabase
+        for (t in listOf("adhkar_progress", "bookmarks", "reading_progress", "prayer_log", "daily_cache", "activity", "read_pages")) {
+            db.execSQL("DELETE FROM $t")
+        }
+    }
+}

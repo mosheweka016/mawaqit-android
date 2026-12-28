@@ -1,0 +1,204 @@
+package com.mstudio.mawaqit.ui.screens
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.mstudio.mawaqit.data.AsrMethod
+import com.mstudio.mawaqit.data.CalcMethod
+import com.mstudio.mawaqit.data.Cities
+import com.mstudio.mawaqit.data.City
+import com.mstudio.mawaqit.data.Store
+import com.mstudio.mawaqit.ui.ChoiceSheet
+import com.mstudio.mawaqit.ui.ConfirmSheet
+import com.mstudio.mawaqit.ui.ListRow
+import com.mstudio.mawaqit.ui.LocalMqColors
+import com.mstudio.mawaqit.ui.MqCard
+import com.mstudio.mawaqit.ui.MqDims
+import com.mstudio.mawaqit.ui.MqIc
+import com.mstudio.mawaqit.ui.MqIcon
+import com.mstudio.mawaqit.ui.MqSwitch
+import com.mstudio.mawaqit.ui.MqType
+import com.mstudio.mawaqit.ui.SectionLabel
+import com.mstudio.mawaqit.ui.Segmented
+import com.mstudio.mawaqit.ui.TopBar
+
+@Composable
+fun SettingsScreen(onBack: () -> Unit, onClearData: () -> Unit) {
+    val c = LocalMqColors.current
+    var showMethod by remember { mutableStateOf(false) }
+    var showAsr by remember { mutableStateOf(false) }
+    var showCity by remember { mutableStateOf(false) }
+    var showPre by remember { mutableStateOf(false) }
+    var confirmClear by remember { mutableStateOf(false) }
+    var showAbout by remember { mutableStateOf(false) }
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    var importResult by remember { mutableStateOf<String?>(null) }
+    val picker = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            val text = try {
+                ctx.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() } ?: ""
+            } catch (t: Throwable) { "" }
+            val n = com.mstudio.mawaqit.data.Backup.restore(text)
+            importResult = when {
+                n < 0 -> "الملف مش نسخة احتياطية من مواقيت"
+                n == 0 -> "مفيش بيانات في الملف"
+                else -> "تم استيراد $n صف"
+            }
+        }
+    }
+    var theme by remember { mutableStateOf(Store.themeMode) }
+    var notif by remember { mutableStateOf(Store.notifications) }
+
+    Column(Modifier.fillMaxWidth().padding(horizontal = MqDims.margin)) {
+        TopBar(title = "الإعدادات") {
+            Box(Modifier.size(40.dp).clip(RoundedCornerShape(14.dp)).background(c.surface).border(1.dp, c.border, RoundedCornerShape(14.dp)).clickable { onBack() }, contentAlignment = Alignment.Center) {
+                MqIc(MqIcon.Back, 18.dp, c.textPri)
+            }
+        }
+        Text("الصلاة", style = MqType.label, color = c.textTer, modifier = Modifier.padding(bottom = 6.dp))
+        MqCard(Modifier.fillMaxWidth(), pad = 0.dp) {
+            Column {
+                ListRow(MqIcon.Compass, "طريقة الحساب", value = Store.method.label, onClick = { showMethod = true })
+                Sep()
+                ListRow(MqIcon.Clock, "المذهب", value = Store.asr.label, onClick = { showAsr = true })
+                Sep()
+                ListRow(MqIcon.Pin, "الموقع", value = Store.cityLabel.substringBefore("،"), onClick = { showCity = true })
+            }
+        }
+        Spacer(Modifier.height(16.dp))
+        Text("التنبيهات", style = MqType.label, color = c.textTer, modifier = Modifier.padding(bottom = 6.dp))
+        MqCard(Modifier.fillMaxWidth(), pad = 0.dp) {
+            Column {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(34.dp).clip(RoundedCornerShape(11.dp)).background(c.surface2), contentAlignment = Alignment.Center) { MqIc(MqIcon.Bell, 17.dp, c.textSec) }
+                    Spacer(Modifier.width(12.dp))
+                    Text("أذان الفجر", style = MqType.body, color = c.textPri, modifier = Modifier.weight(1f))
+                    MqSwitch(notif) { notif = it; Store.updateNotifications(it) }
+                }
+                Sep()
+                ListRow(MqIcon.Clock, "تنبيه قبل الأذان", value = "${Store.preAdhanMinutes} دقائق", onClick = { showPre = true })
+                Sep()
+                ListRow(MqIcon.Moon, "صوت الأذان", value = "أذان مكة · اضغط للتجربة", onClick = {
+                    try {
+                        val p = android.media.MediaPlayer.create(ctx, com.mstudio.mawaqit.R.raw.adhan)
+                        p.setOnCompletionListener { it.release() }
+                        p.start()
+                    } catch (t: Throwable) {
+                    }
+                })
+            }
+        }
+        Spacer(Modifier.height(16.dp))
+        Text("المظهر", style = MqType.label, color = c.textTer, modifier = Modifier.padding(bottom = 6.dp))
+        MqCard(Modifier.fillMaxWidth()) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text("الوضع", style = MqType.body, color = c.textPri, modifier = Modifier.weight(1f))
+                Segmented(listOf("تلقائي", "فاتح", "غامق"), when (theme) { "auto" -> 0; "light" -> 1; else -> 2 }, onSelect = { i ->
+                    theme = listOf("auto", "light", "dark")[i]
+                    Store.applyTheme(theme)
+                })
+            }
+        }
+        Spacer(Modifier.height(16.dp))
+        MqCard(Modifier.fillMaxWidth(), pad = 0.dp) {
+            Column {
+                ListRow(MqIcon.Alert, "حول التطبيق", value = "1.0.0", onClick = { showAbout = true })
+                Sep()
+                ListRow(MqIcon.Download, "نسخة احتياطية على الجهاز", subtitle = "تصدير إحصاءاتك ومحفوظاتك كملف", onClick = {
+                    val data = com.mstudio.mawaqit.data.Backup.snapshot()
+                    val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(android.content.Intent.EXTRA_SUBJECT, "نسخة احتياطية - مواقيت")
+                        putExtra(android.content.Intent.EXTRA_TEXT, data)
+                    }
+                    ctx.startActivity(android.content.Intent.createChooser(send, "حفظ النسخة الاحتياطية"))
+                })
+                Sep()
+                ListRow(MqIcon.Cloud, "استيراد نسخة احتياطية", subtitle = "اختار ملف النسخة اللي صدّرته", onClick = { picker.launch(arrayOf("application/json", "text/plain", "*/*")) })
+                Sep()
+                ListRow(MqIcon.Trash, "مسح البيانات", onClick = { confirmClear = true })
+            }
+        }
+        Spacer(Modifier.height(20.dp))
+    }
+
+    if (showMethod) ChoiceSheet("طريقة الحساب", CalcMethod.values().map { it.label }, CalcMethod.values().indexOf(Store.method), { showMethod = false }) { i ->
+        Store.useMethod(CalcMethod.values()[i]); showMethod = false
+    }
+    if (showAsr) ChoiceSheet("المذهب", AsrMethod.values().map { it.label }, AsrMethod.values().indexOf(Store.asr), { showAsr = false }) { i ->
+        Store.useAsr(AsrMethod.values()[i]); showAsr = false
+    }
+    if (showCity) ChoiceSheet("الموقع", Cities.all.map { it.label }, Cities.all.indexOfFirst { it.label == Store.cityLabel }, { showCity = false }) { i ->
+        Store.useCity(Cities.all[i]); showCity = false
+    }
+    if (showPre) ChoiceSheet("تنبيه قبل الأذان", listOf("بدون", "5 دقائق", "10 دقائق", "15 دقائق", "20 دقيقة"), 2, { showPre = false }) { i ->
+        Store.updatePreAdhan(listOf(0, 5, 10, 15, 20)[i]); showPre = false
+    }
+    if (importResult != null) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { importResult = null },
+            confirmButton = { Text("تمام", style = MqType.button, color = c.gold, modifier = Modifier.clickable { importResult = null }) },
+            title = { Text("نسخة احتياطية", style = MqType.cardTitle, color = c.textPri) },
+            text = { Text(importResult ?: "", style = MqType.helper, color = c.textSec) },
+            containerColor = c.surface
+        )
+    }
+    if (showAbout) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { showAbout = false },
+            confirmButton = {
+                Text("تمام", style = MqType.button, color = c.gold, modifier = Modifier.clickable { showAbout = false })
+            },
+            title = { Text("مواقيت 1.0.0", style = MqType.cardTitle, color = c.textPri) },
+            text = {
+                Column {
+                    Text("مواقيت الصلاة والقبلة والأذكار والقرآن. كل البيانات محفوظة على جهازك، مفيش حساب ومفيش سيرفر.", style = MqType.helper, color = c.textSec)
+                    Spacer(Modifier.height(8.dp))
+                    Text("نص القرآن: quran-uthmani (مشروع تنزيل، alquran.cloud). الخطوط: IBM Plex Sans Arabic وAmiri (رخصة OFL). صوت الأذان: تسجيل عام من archive.org.", style = MqType.label, color = c.textTer)
+                }
+            },
+            containerColor = c.surface
+        )
+    }
+    if (confirmClear) {
+        ConfirmSheet(
+            title = "مسح كل البيانات؟",
+            body = "هيتشال العدّاد والمحفوظات وسجل القراءة من على الجهاز. مفيش رجوع بعد كده.",
+            confirmLabel = "امسح البيانات",
+            cancelLabel = "رجوع",
+            danger = true,
+            onConfirm = { Store.db.clearAll(); confirmClear = false; onClearData() },
+            onCancel = { confirmClear = false }
+        )
+    }
+}
+
+@Composable
+private fun Sep() {
+    val c = LocalMqColors.current
+    Box(Modifier.fillMaxWidth().height(1.dp).background(c.border))
+}
