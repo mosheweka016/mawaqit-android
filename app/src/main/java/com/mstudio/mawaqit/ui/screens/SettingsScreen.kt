@@ -62,6 +62,7 @@ fun SettingsScreen(
     var showPre by remember { mutableStateOf(false) }
     var confirmClear by remember { mutableStateOf(false) }
     var confirmDeleteAccount by remember { mutableStateOf(false) }
+    var showSound by remember { mutableStateOf(false) }
     val appCtx = androidx.compose.ui.platform.LocalContext.current
     var locating by remember { mutableStateOf(false) }
     var locationMsg by remember { mutableStateOf<String?>(null) }
@@ -167,14 +168,7 @@ fun SettingsScreen(
                 Sep()
                 ListRow(MqIcon.Clock, "تنبيه قبل الأذان", value = "${Store.preAdhanMinutes} دقائق", onClick = { showPre = true })
                 Sep()
-                ListRow(MqIcon.Moon, "صوت الأذان", value = "أذان مكة · اضغط للتجربة", onClick = {
-                    try {
-                        val p = android.media.MediaPlayer.create(ctx, com.mstudio.mawaqit.R.raw.adhan)
-                        p.setOnCompletionListener { it.release() }
-                        p.start()
-                    } catch (t: Throwable) {
-                    }
-                })
+                ListRow(MqIcon.Moon, "صوت الأذان", value = soundLabel(Store.adhanSound), onClick = { showSound = true })
             }
         }
         Spacer(Modifier.height(16.dp))
@@ -275,6 +269,24 @@ fun SettingsScreen(
             containerColor = c.surface
         )
     }
+    if (showSound) {
+        val sounds = listOf("adhan", "alt1", "alt2")
+        ChoiceSheet("صوت الأذان", sounds.map { soundLabel(it) }, sounds.indexOf(Store.adhanSound).coerceAtLeast(0), { showSound = false }) { i ->
+            Store.updateAdhanSound(sounds[i])
+            showSound = false
+            try {
+                val res = when (sounds[i]) {
+                    "alt1" -> com.mstudio.mawaqit.R.raw.adhan_alt1
+                    "alt2" -> com.mstudio.mawaqit.R.raw.adhan_alt2
+                    else -> com.mstudio.mawaqit.R.raw.adhan
+                }
+                val p = android.media.MediaPlayer.create(ctx, res)
+                p.setOnCompletionListener { it.release() }
+                p.start()
+            } catch (t: Throwable) {
+            }
+        }
+    }
     if (confirmDeleteAccount) {
         ConfirmSheet(
             title = "حذف الحساب؟",
@@ -297,6 +309,12 @@ fun SettingsScreen(
             onCancel = { confirmClear = false }
         )
     }
+}
+
+private fun soundLabel(key: String): String = when (key) {
+    "alt1" -> "صوت بديل ١ · اضغط للتغيير"
+    "alt2" -> "صوت بديل ٢ · اضغط للتغيير"
+    else -> "الصوت الأساسي · اضغط للتغيير"
 }
 
 /** Reads the device location once: last known fix first, otherwise a single fresh update with a timeout. */

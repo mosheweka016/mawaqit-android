@@ -21,6 +21,44 @@ import java.time.ZoneId
 object Adhan {
     const val CHANNEL_ID = "adhan"
     const val PRE_CHANNEL_ID = "pre_adhan"
+    const val CHANNEL_ALT1 = "adhan_alt1"
+    const val CHANNEL_ALT2 = "adhan_alt2"
+
+    /** Maps the saved sound choice to its notification channel. */
+    fun channelFor(context: Context, sound: String): String {
+        val id = when (sound) {
+            "alt1" -> CHANNEL_ALT1
+            "alt2" -> CHANNEL_ALT2
+            else -> CHANNEL_ID
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            if (nm.getNotificationChannel(id) == null) {
+                val res = when (id) {
+                    CHANNEL_ALT1 -> R.raw.adhan_alt1
+                    CHANNEL_ALT2 -> R.raw.adhan_alt2
+                    else -> R.raw.adhan
+                }
+                val uri = Uri.parse("android.resource://${context.packageName}/$res")
+                val attrs = AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_NOTIFICATION_EVENT)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                    .build()
+                val name = when (id) {
+                    CHANNEL_ALT1 -> "أذان — صوت بديل ١"
+                    CHANNEL_ALT2 -> "أذان — صوت بديل ٢"
+                    else -> "أذان الصلاة"
+                }
+                val ch = NotificationChannel(id, name, NotificationManager.IMPORTANCE_HIGH).apply {
+                    description = "تنبيه وقت كل صلاة بصوت الأذان"
+                    setSound(uri, attrs)
+                    enableVibration(true)
+                }
+                nm.createNotificationChannel(ch)
+            }
+        }
+        return id
+    }
 
     /** How many days ahead we keep alarms scheduled. */
     const val DAYS = 8
@@ -139,7 +177,7 @@ class AdhanReceiver : BroadcastReceiver() {
             context, 0, Intent(context, MainActivity::class.java),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-        val channel = if (reminder) Adhan.PRE_CHANNEL_ID else Adhan.CHANNEL_ID
+        val channel = if (reminder) Adhan.PRE_CHANNEL_ID else Adhan.channelFor(context, Store.adhanSound)
         val minutes = Store.preAdhanMinutes
         val title = if (reminder) "باقي $minutes دقيقة على صلاة $prayer" else "حان الآن وقت صلاة $prayer"
         val text = if (reminder) "استعد للصلاة · مواقيت" else "الله أكبر · مواقيت"
