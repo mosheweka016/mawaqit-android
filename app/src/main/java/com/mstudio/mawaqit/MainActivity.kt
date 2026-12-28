@@ -35,7 +35,7 @@ class MainActivity : ComponentActivity() {
         }
         val started = getSharedPreferences("mawaqit", MODE_PRIVATE).getBoolean("entered", false)
         setContent {
-            AppRoot(startEntered = started, googleReady = false)
+            AppRoot(startEntered = started, googleReady = true)
         }
     }
 }

@@ -27,8 +27,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.IntentSenderRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberCoroutineScope
+import android.app.Activity
+import com.mstudio.mawaqit.data.GoogleFlow
 import com.mstudio.mawaqit.data.Store
+import kotlinx.coroutines.launch
 import com.mstudio.mawaqit.ui.screens.AdhkarScreen
 import com.mstudio.mawaqit.ui.screens.BookmarksScreen
 import com.mstudio.mawaqit.ui.screens.ErrorScreen
@@ -58,6 +67,36 @@ fun AppRoot(startEntered: Boolean, googleReady: Boolean) {
         Tab("الملف", MqIcon.Person)
     )
 
+    val activity = LocalContext.current as? Activity
+    val scope = rememberCoroutineScope()
+    var googleBusy by remember { mutableStateOf(false) }
+    var googleError by remember { mutableStateOf<String?>(null) }
+    var consentSender by remember { mutableStateOf<android.content.IntentSender?>(null) }
+
+    val flow = remember {
+        GoogleFlow(
+            activityProvider = { activity },
+            onBusy = { googleBusy = it },
+            onError = { googleError = it },
+            onConsent = { consentSender = it },
+            onSignedIn = { Store.markEntered(); entered = true }
+        )
+    }
+    val consentLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
+        scope.launch { flow.consentResult(result.resultCode == Activity.RESULT_OK) }
+    }
+    LaunchedEffect(consentSender) {
+        val sender = consentSender
+        if (sender != null) {
+            try {
+                consentLauncher.launch(IntentSenderRequest.Builder(sender).build())
+            } catch (t: Throwable) {
+                googleError = "مش عارفين نفتح شاشة إذن Drive. جرّب تاني."
+            }
+            consentSender = null
+        }
+    }
+
     MqTheme(dark = Store.isDark) {
         val c = LocalMqColors.current
         Box(Modifier.fillMaxSize().background(c.bg)) {
@@ -66,7 +105,15 @@ fun AppRoot(startEntered: Boolean, googleReady: Boolean) {
                     LoginScreen(
                         onGuest = { Store.useGuest(true); Store.markEntered(); entered = true },
                         googleReady = googleReady,
-                        onGoogle = { }
+                        googleBusy = googleBusy,
+                        googleError = googleError,
+                        onGoogle = {
+                            if (activity == null) {
+                                googleError = "مش عارفين نفتح تسجيل الدخول."
+                            } else if (!googleBusy) {
+                                scope.launch { flow.start() }
+                            }
+                        }
                     )
                 }
             } else {

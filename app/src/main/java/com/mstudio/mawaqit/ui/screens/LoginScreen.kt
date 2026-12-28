@@ -31,7 +31,7 @@ import com.mstudio.mawaqit.ui.PrimaryButton
 import com.mstudio.mawaqit.ui.SecondaryButton
 
 @Composable
-fun LoginScreen(onGuest: () -> Unit, googleReady: Boolean, onGoogle: () -> Unit) {
+fun LoginScreen(onGuest: () -> Unit, googleReady: Boolean, onGoogle: () -> Unit, googleBusy: Boolean = false, googleError: String? = null) {
     val c = LocalMqColors.current
     Box(Modifier.fillMaxSize().background(c.bg)) {
         Column(
@@ -55,7 +55,12 @@ fun LoginScreen(onGuest: () -> Unit, googleReady: Boolean, onGoogle: () -> Unit)
             )
             Spacer(Modifier.weight(1f))
             if (googleReady) {
-                PrimaryButton("تسجيل الدخول بجوجل", onClick = onGoogle, icon = MqIcon.Google)
+                PrimaryButton(
+                    if (googleBusy) "بنجهز حسابك…" else "تسجيل الدخول بجوجل",
+                    onClick = { if (!googleBusy) onGoogle() },
+                    enabled = !googleBusy,
+                    icon = MqIcon.Google
+                )
             } else {
                 Box(
                     Modifier.fillMaxWidth().height(MqDims.btnHeight)
@@ -70,6 +75,10 @@ fun LoginScreen(onGuest: () -> Unit, googleReady: Boolean, onGoogle: () -> Unit)
                         Text("تسجيل الدخول بجوجل قريبًا", style = MqType.button, color = c.textTer)
                     }
                 }
+            }
+            if (googleError != null) {
+                Spacer(Modifier.height(8.dp))
+                Text(googleError, style = MqType.helper, color = c.red, textAlign = TextAlign.Center)
             }
             Spacer(Modifier.height(10.dp))
             SecondaryButton("تابع كضيف", onClick = onGuest, icon = MqIcon.Person)
