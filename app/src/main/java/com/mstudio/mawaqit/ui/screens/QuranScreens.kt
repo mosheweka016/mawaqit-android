@@ -28,6 +28,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -208,12 +209,6 @@ fun QuranReaderScreen(surahNumber: Int, onBack: () -> Unit) {
         val s = withContext(Dispatchers.IO) { QuranRepo.surah(context, surahNumber) }
         surah = s
         loading = false
-        if (s != null) {
-            withContext(Dispatchers.IO) {
-                Store.db.markPages(LocalDate.now().toString(), s.pages)
-                Store.db.setReadingProgress(s.number, 1)
-            }
-        }
     }
 
     DisposableEffect(Unit) {
@@ -277,6 +272,19 @@ fun QuranReaderScreen(surahNumber: Int, onBack: () -> Unit) {
         playFrom(recitationSources(s.number))
     }
 
+    val listState = rememberLazyListState()
+    LaunchedEffect(surah?.number) {
+        snapshotFlow { listState.firstVisibleItemIndex }.collect { idx ->
+            val s = surah ?: return@collect
+            val ayahIndex = idx.coerceIn(0, (s.ayahs.size - 1).coerceAtLeast(0))
+            val page = s.pages.getOrNull(ayahIndex)
+            withContext(Dispatchers.IO) {
+                if (page != null) Store.db.markPages(LocalDate.now().toString(), listOf(page))
+                Store.db.setReadingProgress(s.number, ayahIndex + 1)
+            }
+        }
+    }
+
     Column(Modifier.fillMaxSize().padding(horizontal = MqDims.margin)) {
         TopBar(title = surah?.name ?: "القرآن") {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -307,7 +315,7 @@ fun QuranReaderScreen(surahNumber: Int, onBack: () -> Unit) {
         }
         Spacer(Modifier.height(10.dp))
 
-        LazyColumn(Modifier.fillMaxWidth().weight(1f)) {
+        LazyColumn(Modifier.fillMaxWidth().weight(1f), state = listState) {
             items(s.ayahs.size) { i ->
                 Text(
                     s.ayahs[i] + " ﴿" + arabicNumeral(i + 1) + "﴾",

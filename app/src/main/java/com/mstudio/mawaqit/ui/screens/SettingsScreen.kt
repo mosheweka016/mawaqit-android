@@ -45,13 +45,23 @@ import com.mstudio.mawaqit.ui.Segmented
 import com.mstudio.mawaqit.ui.TopBar
 
 @Composable
-fun SettingsScreen(onBack: () -> Unit, onClearData: () -> Unit) {
+fun SettingsScreen(
+    onBack: () -> Unit,
+    onClearData: () -> Unit,
+    onLinkGoogle: () -> Unit = {},
+    onSignOut: () -> Unit = {},
+    onDeleteAccount: () -> Unit = {},
+    onRestoreDrive: () -> Unit = {},
+    accountBusy: Boolean = false,
+    accountMessage: String? = null
+) {
     val c = LocalMqColors.current
     var showMethod by remember { mutableStateOf(false) }
     var showAsr by remember { mutableStateOf(false) }
     var showCity by remember { mutableStateOf(false) }
     var showPre by remember { mutableStateOf(false) }
     var confirmClear by remember { mutableStateOf(false) }
+    var confirmDeleteAccount by remember { mutableStateOf(false) }
     var showAbout by remember { mutableStateOf(false) }
     val ctx = androidx.compose.ui.platform.LocalContext.current
     var importResult by remember { mutableStateOf<String?>(null) }
@@ -96,8 +106,24 @@ fun SettingsScreen(onBack: () -> Unit, onClearData: () -> Unit) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(34.dp).clip(RoundedCornerShape(11.dp)).background(c.surface2), contentAlignment = Alignment.Center) { MqIc(MqIcon.Bell, 17.dp, c.textSec) }
                     Spacer(Modifier.width(12.dp))
-                    Text("أذان الفجر", style = MqType.body, color = c.textPri, modifier = Modifier.weight(1f))
+                    Text("التنبيهات شغالة", style = MqType.body, color = c.textPri, modifier = Modifier.weight(1f))
                     MqSwitch(notif) { notif = it; Store.updateNotifications(it) }
+                }
+                Sep()
+                Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("لكل صلاة", style = MqType.label, color = c.textTer, modifier = Modifier.weight(1f))
+                    Text("أذان", style = MqType.label, color = c.textTer)
+                    Spacer(Modifier.width(10.dp))
+                    Text("تنبيه", style = MqType.label, color = c.textTer)
+                }
+                Store.PRAYERS.forEachIndexed { i, key ->
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(Store.prayerLabel(key), style = MqType.body, color = c.textPri, modifier = Modifier.weight(1f))
+                        MqSwitch(Store.adhanFlags[key] ?: true) { Store.setAdhanOn(key, it) }
+                        Spacer(Modifier.width(10.dp))
+                        MqSwitch(Store.reminderFlags[key] ?: true) { Store.setReminderOn(key, it) }
+                    }
+                    if (i < Store.PRAYERS.lastIndex) Sep()
                 }
                 Sep()
                 ListRow(MqIcon.Clock, "تنبيه قبل الأذان", value = "${Store.preAdhanMinutes} دقائق", onClick = { showPre = true })
@@ -124,9 +150,31 @@ fun SettingsScreen(onBack: () -> Unit, onClearData: () -> Unit) {
             }
         }
         Spacer(Modifier.height(16.dp))
+        Text("الحساب", style = MqType.label, color = c.textTer, modifier = Modifier.padding(bottom = 6.dp))
         MqCard(Modifier.fillMaxWidth(), pad = 0.dp) {
             Column {
-                ListRow(MqIcon.Alert, "حول التطبيق", value = "1.0.0", onClick = { showAbout = true })
+                val email = Store.accountEmail
+                if (email == null) {
+                    ListRow(MqIcon.Google, "ربط حساب جوجل", subtitle = if (accountBusy) "بنجهز حسابك…" else "يرفع بياناتك مرة واحدة ويحفظ نسخة في حسابك", onClick = { if (!accountBusy) onLinkGoogle() })
+                } else {
+                    ListRow(MqIcon.Google, "حساب جوجل", value = email, subtitle = if (accountBusy) "بنجهز حسابك…" else "متزامن مع Drive", onClick = {})
+                    Sep()
+                    ListRow(MqIcon.Cloud, "استرجاع من حساب جوجل", subtitle = "ينزّل النسخة اللي في حسابك", onClick = { if (!accountBusy) onRestoreDrive() })
+                    Sep()
+                    ListRow(MqIcon.Back, "تسجيل الخروج", subtitle = "بيوقف المزامنة وبياناتك المحلية تفضل زي ما هي", onClick = { onSignOut() })
+                }
+                Sep()
+                ListRow(MqIcon.Trash, "حذف الحساب", subtitle = "بيمسح بياناتك من الجهاز ومن ملف Drive — مش بيحذف حساب جوجل نفسه", danger = true, onClick = { confirmDeleteAccount = true })
+                if (accountMessage != null) {
+                    Sep()
+                    Text(accountMessage, style = MqType.helper, color = c.textSec, modifier = Modifier.padding(14.dp))
+                }
+            }
+        }
+        Spacer(Modifier.height(16.dp))
+        MqCard(Modifier.fillMaxWidth(), pad = 0.dp) {
+            Column {
+                ListRow(MqIcon.Alert, "حول التطبيق", value = "1.1.1", onClick = { showAbout = true })
                 Sep()
                 ListRow(MqIcon.Download, "نسخة احتياطية على الجهاز", subtitle = "تصدير إحصاءاتك ومحفوظاتك كملف", onClick = {
                     val data = com.mstudio.mawaqit.data.Backup.snapshot()
@@ -186,6 +234,17 @@ fun SettingsScreen(onBack: () -> Unit, onClearData: () -> Unit) {
                 }
             },
             containerColor = c.surface
+        )
+    }
+    if (confirmDeleteAccount) {
+        ConfirmSheet(
+            title = "حذف الحساب؟",
+            body = "هيتشال كل حاجة: بياناتك على الجهاز، وملف النسخة الاحتياطية اللي في حسابك على Google Drive، وهتخرج من الحساب. ده مش بيحذف حساب جوجل نفسه. مفيش رجوع بعد كده.",
+            confirmLabel = "احذف الحساب",
+            cancelLabel = "رجوع",
+            danger = true,
+            onConfirm = { confirmDeleteAccount = false; onDeleteAccount() },
+            onCancel = { confirmDeleteAccount = false }
         )
     }
     if (confirmClear) {

@@ -72,6 +72,7 @@ fun AppRoot(startEntered: Boolean, googleReady: Boolean) {
     var googleBusy by remember { mutableStateOf(false) }
     var googleError by remember { mutableStateOf<String?>(null) }
     var consentSender by remember { mutableStateOf<android.content.IntentSender?>(null) }
+    var accountMsg by remember { mutableStateOf<String?>(null) }
 
     val flow = remember {
         GoogleFlow(
@@ -79,7 +80,9 @@ fun AppRoot(startEntered: Boolean, googleReady: Boolean) {
             onBusy = { googleBusy = it },
             onError = { googleError = it },
             onConsent = { consentSender = it },
-            onSignedIn = { Store.markEntered(); entered = true }
+            onSignedIn = { Store.markEntered(); entered = true },
+            onRestored = { accountMsg = it },
+            onAccountDeleted = { accountMsg = null; entered = false }
         )
     }
     val consentLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
@@ -120,7 +123,19 @@ fun AppRoot(startEntered: Boolean, googleReady: Boolean) {
                 Column(Modifier.fillMaxSize().statusBarsPadding()) {
                     Box(Modifier.weight(1f)) {
                         when {
-                            route == "settings" -> SettingsScreen(onBack = { route = null }, onClearData = { route = null })
+                            route == "settings" -> SettingsScreen(
+                                onBack = { route = null },
+                                onClearData = { route = null },
+                                onLinkGoogle = { scope.launch { flow.start() } },
+                                onSignOut = {
+                                    Store.signOutAccount()
+                                    accountMsg = "اتسجل الخروج. بياناتك على الجهاز زي ما هي."
+                                },
+                                onDeleteAccount = { scope.launch { flow.deleteAccount() } },
+                                onRestoreDrive = { scope.launch { flow.restoreFromDrive() } },
+                                accountBusy = googleBusy,
+                                accountMessage = accountMsg
+                            )
                             route == "reader" -> QuranReaderScreen(surahNumber = routeArg, onBack = { route = null })
                             route == "bookmarks" -> BookmarksScreen(onBack = { route = null }, onOpen = { n -> routeArg = n; route = "reader" })
                             route == "adhkar" -> AdhkarReaderScreen(categoryId = if (routeArg == 0) "morning" else "evening", onBack = { route = null })

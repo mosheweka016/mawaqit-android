@@ -1,25 +1,26 @@
 package com.mstudio.mawaqit.data
 
 import android.app.Activity
-import android.content.Context
 import android.content.IntentSender
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- * Runs the whole Google sign-in + Drive app-data backup flow and reports state back
- * to the UI through callbacks. Nothing is sent to a server of ours: the Google ID
- * comes from Credential Manager, the Drive token lives in memory for one sync only,
- * and the backup file sits in the app's private Drive folder.
+ * Runs Google sign-in plus the Drive app-data backup actions and reports state back to the UI.
+ * Nothing goes to a server of ours: the Google ID comes from Credential Manager, the Drive token
+ * is used once and dropped, and the backup file sits in the app's private Drive folder.
  */
 class GoogleFlow(
     private val activityProvider: () -> Activity?,
     private val onBusy: (Boolean) -> Unit,
     private val onError: (String?) -> Unit,
     private val onConsent: (IntentSender) -> Unit,
-    private val onSignedIn: () -> Unit
+    private val onSignedIn: () -> Unit,
+    private val onRestored: (String) -> Unit = {},
+    private val onAccountDeleted: () -> Unit = {}
 ) {
-    private var pending: GoogleAccount? = null
+    private var pendingAccount: GoogleAccount? = null
+    private var pendingAction: (suspend (String) -> Unit)? = null
 
     private fun humanError(t: Throwable): String {
         val text = (t.message ?: "") + " " + (t.cause?.message ?: "")
@@ -30,10 +31,16 @@ class GoogleFlow(
             text.contains("No credentials", ignoreCase = true) || text.contains("no credential", ignoreCase = true) ->
                 "مفيش حساب جوجل متاح على الجهاز. ضيف حساب من إعدادات أندرويد الأول."
             text.contains("NETWORK", ignoreCase = true) -> "مفيش نت. جرّب تاني."
-            else -> "مش عارفين نكمل تسجيل الدخول. جرّب تاني."
+            else -> "مش عارفين نكمل. جرّب تاني."
         }
     }
 
+    private fun currentAccount(): GoogleAccount? {
+        val email = Store.accountEmail ?: return null
+        return GoogleAccount(email, Store.userName)
+    }
+
+    /** Sign in and link the account, uploading the local data once. */
     suspend fun start() {
         val act = activityProvider() ?: run { onError("مش عارفين نفتح تسجيل الدخول."); return }
         onBusy(true)
@@ -42,48 +49,109 @@ class GoogleFlow(
             val account = GoogleDrive.signIn(act)
             Store.setName(account.displayName)
             Store.useGuest(false)
-            pending = account
-            syncDrive(account)
+            Store.setAccount(account.email)
+            pendingAccount = account
+            pendingAction = { token -> syncBackup(token) }
+            withToken(account)
         } catch (t: Throwable) {
             onBusy(false)
             onError(humanError(t))
         }
     }
 
-    suspend fun consentResult(granted: Boolean) {
-        val account = pending
-        if (!granted || account == null) {
-            onBusy(false)
-            onError("من غير إذن Drive مش هنقدر نحفظ نسخة في حسابك. تقدر تتابع كضيف.")
+    /** Pulls the backup from the linked account and restores it. */
+    suspend fun restoreFromDrive() {
+        val account = currentAccount() ?: run { onError("اربط حساب جوجل الأول."); return }
+        onBusy(true)
+        onError(null)
+        pendingAccount = account
+        pendingAction = { token -> restoreBackup(token) }
+        withToken(account)
+    }
+
+    /** Deletes the Drive backup, then wipes the local data and signs out. */
+    suspend fun deleteAccount() {
+        val account = currentAccount()
+        if (account == null) {
+            Store.wipeLocalData()
+            onAccountDeleted()
             return
         }
         onBusy(true)
         onError(null)
-        syncDrive(account)
+        pendingAccount = account
+        pendingAction = { token -> deleteRemote(token) }
+        withToken(account)
     }
 
-    private suspend fun syncDrive(account: GoogleAccount) {
+    suspend fun consentResult(granted: Boolean) {
+        val account = pendingAccount
+        if (!granted || account == null) {
+            onBusy(false)
+            onError("من غير إذن Drive مش هنقدر نوصل للنسخة الاحتياطية. جرّب تاني.")
+            return
+        }
+        onBusy(true)
+        onError(null)
+        withToken(account)
+    }
+
+    private suspend fun withToken(account: GoogleAccount) {
         val act = activityProvider() ?: return
         try {
             val token = GoogleDrive.accessToken(act, account.email)
+            pendingAction?.invoke(token)
+        } catch (e: DriveConsentRequired) {
+            onBusy(false)
+            onConsent(e.intentSender)
+        } catch (t: Throwable) {
+            onBusy(false)
+            onError("مش عارفين نوصل لـDrive. جرّب تاني.")
+        }
+    }
+
+    private suspend fun syncBackup(token: String) {
+        val act = activityProvider() ?: return
+        try {
             val remote = withContext(Dispatchers.IO) { GoogleDrive.download(token) }
-            val prefs = act.getSharedPreferences("mawaqit", Context.MODE_PRIVATE)
+            val prefs = act.getSharedPreferences("mawaqit", android.content.Context.MODE_PRIVATE)
             if (remote != null && !prefs.getBoolean("drive_restored", false)) {
                 withContext(Dispatchers.IO) { Backup.restore(remote) }
                 prefs.edit().putBoolean("drive_restored", true).apply()
             }
             val snapshot = withContext(Dispatchers.IO) { Backup.snapshot() }
             GoogleDrive.upload(token, snapshot)
-            prefs.edit().putBoolean("drive_linked", true).putString("drive_email", account.email).apply()
             onBusy(false)
             onError(null)
             onSignedIn()
-        } catch (e: DriveConsentRequired) {
-            onBusy(false)
-            onConsent(e.intentSender)
         } catch (t: Throwable) {
             onBusy(false)
-            onError("مش عارفين نوصل لـDrive. بياناتك على الجهاز زي ما هي، جرّب تاني.")
+            onError("مش عارفين نحدّث النسخة على Drive. بياناتك على الجهاز زي ما هي.")
+            onSignedIn()
         }
+    }
+
+    private suspend fun restoreBackup(token: String) {
+        val remote = withContext(Dispatchers.IO) { GoogleDrive.download(token) }
+        if (remote == null) {
+            onBusy(false)
+            onRestored("مفيش نسخة احتياطية في حسابك لحد الآن.")
+            return
+        }
+        val n = withContext(Dispatchers.IO) { Backup.restore(remote) }
+        onBusy(false)
+        onRestored(if (n < 0) "النسخة في الحساب مش مقروءة." else if (n == 0) "النسخة فاضية." else "تم استرجاع $n صف من حسابك.")
+    }
+
+    private suspend fun deleteRemote(token: String) {
+        try {
+            withContext(Dispatchers.IO) { GoogleDrive.deleteBackup(token) }
+        } catch (t: Throwable) {
+            // keep going: local data still gets wiped
+        }
+        withContext(Dispatchers.IO) { Store.wipeLocalData() }
+        Store.signOutAccount()
+        onBusy(false)
+        onAccountDeleted()
     }
 }

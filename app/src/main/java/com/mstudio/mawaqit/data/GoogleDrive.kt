@@ -124,6 +124,12 @@ object GoogleDrive {
         read(c)
     }
 
+    /** Removes the backup file from the account's app-data folder. */
+    suspend fun deleteBackup(token: String) = withContext(Dispatchers.IO) {
+        val id = findFileId(token) ?: return@withContext
+        read(open("https://www.googleapis.com/drive/v3/files/$id", token, "DELETE"))
+    }
+
     /** Returns the stored backup text, or null when the account has none yet. */
     suspend fun download(token: String): String? = withContext(Dispatchers.IO) {
         val id = findFileId(token) ?: return@withContext null

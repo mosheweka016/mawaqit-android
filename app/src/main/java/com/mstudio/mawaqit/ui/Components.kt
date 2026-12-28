@@ -138,7 +138,8 @@ fun ListRow(
     value: String? = null,
     onClick: (() -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null,
-    showChevron: Boolean = true
+    showChevron: Boolean = true,
+    danger: Boolean = false
 ) {
     val c = LocalMqColors.current
     Row(
@@ -152,10 +153,10 @@ fun ListRow(
         Box(
             Modifier.size(34.dp).clip(RoundedCornerShape(11.dp)).background(c.surface2),
             contentAlignment = Alignment.Center
-        ) { MqIc(icon, 17.dp, c.textSec) }
+        ) { MqIc(icon, 17.dp, if (danger) c.red else c.textSec) }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text(title, style = MqType.body.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Medium), color = c.textPri, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(title, style = MqType.body.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Medium), color = if (danger) c.red else c.textPri, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (subtitle != null) Text(subtitle, style = MqType.label.copy(fontSize = 11.5.sp), color = c.textTer, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         if (value != null) Text(value, style = MqType.helper, color = c.textSec, maxLines = 1)

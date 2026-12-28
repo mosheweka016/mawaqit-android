@@ -6,12 +6,12 @@ import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 import java.time.LocalDate
 
-class Db(context: Context) : SQLiteOpenHelper(context, "mawaqit.db", null, 2) {
+class Db(context: Context) : SQLiteOpenHelper(context, "mawaqit.db", null, 3) {
 
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("CREATE TABLE prayer_settings (id INTEGER PRIMARY KEY CHECK (id = 1), method TEXT, asr_method TEXT, high_lat_rule TEXT, offsets TEXT)")
         db.execSQL("CREATE TABLE locations (id INTEGER PRIMARY KEY AUTOINCREMENT, label TEXT, lat REAL, lng REAL, is_default INTEGER, source TEXT)")
-        db.execSQL("CREATE TABLE reminders (prayer TEXT PRIMARY KEY, offset_min INTEGER, enabled INTEGER, sound TEXT)")
+        db.execSQL("CREATE TABLE reminders (prayer TEXT PRIMARY KEY, offset_min INTEGER, enabled INTEGER, sound TEXT, adhan_enabled INTEGER, reminder_enabled INTEGER)")
         db.execSQL("CREATE TABLE adhkar_progress (category_id TEXT, item_id TEXT, count INTEGER, day TEXT, PRIMARY KEY (category_id, item_id, day))")
         db.execSQL("CREATE TABLE bookmarks (surah INTEGER, ayah INTEGER, note TEXT, created_at TEXT, PRIMARY KEY (surah, ayah))")
         db.execSQL("CREATE TABLE reading_progress (surah INTEGER PRIMARY KEY, ayah INTEGER, updated_at TEXT)")
@@ -23,11 +23,27 @@ class Db(context: Context) : SQLiteOpenHelper(context, "mawaqit.db", null, 2) {
         db.execSQL("INSERT INTO prayer_settings (id, method, asr_method, high_lat_rule, offsets) VALUES (1, 'egypt', 'shafii', 'none', '{}')")
         db.execSQL("INSERT INTO locations (label, lat, lng, is_default, source) VALUES ('القاهرة، مصر', 30.0444, 31.2357, 1, 'manual')")
         for (p in listOf("fajr", "dhuhr", "asr", "maghrib", "isha")) {
-            db.execSQL("INSERT INTO reminders (prayer, offset_min, enabled, sound) VALUES ('$p', 0, 1, 'adhan')")
+            db.execSQL("INSERT INTO reminders (prayer, offset_min, enabled, sound, adhan_enabled, reminder_enabled) VALUES ('$p', 0, 1, 'adhan', 1, 1)")
         }
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+        if (oldVersion < 3) {
+            try {
+                db.execSQL("ALTER TABLE reminders ADD COLUMN adhan_enabled INTEGER DEFAULT 1")
+            } catch (t: Throwable) {
+            }
+            try {
+                db.execSQL("ALTER TABLE reminders ADD COLUMN reminder_enabled INTEGER DEFAULT 1")
+            } catch (t: Throwable) {
+            }
+            for (p in listOf("fajr", "dhuhr", "asr", "maghrib", "isha")) {
+                try {
+                    db.execSQL("INSERT OR IGNORE INTO reminders (prayer, offset_min, enabled, sound, adhan_enabled, reminder_enabled) VALUES (?, 0, 1, 'adhan', 1, 1)", arrayOf(p))
+                } catch (t: Throwable) {
+                }
+            }
+        }
         if (oldVersion < 2) {
             db.execSQL("CREATE TABLE IF NOT EXISTS read_pages (day TEXT, page INTEGER, PRIMARY KEY (day, page))")
             db.execSQL("CREATE TABLE IF NOT EXISTS adhkar_fav (item_id TEXT PRIMARY KEY)")
@@ -197,9 +213,29 @@ class Db(context: Context) : SQLiteOpenHelper(context, "mawaqit.db", null, 2) {
             arrayOf(surah, ayah, LocalDate.now().toString(), ayah, LocalDate.now().toString()))
     }
 
+    fun adhanEnabled(prayer: String, def: Boolean = true): Boolean =
+        readableDatabase.rawQuery("SELECT adhan_enabled FROM reminders WHERE prayer = ?", arrayOf(prayer)).use { c ->
+            if (c.moveToFirst() && !c.isNull(0)) c.getInt(0) != 0 else def
+        }
+
+    fun reminderEnabled(prayer: String, def: Boolean = true): Boolean =
+        readableDatabase.rawQuery("SELECT reminder_enabled FROM reminders WHERE prayer = ?", arrayOf(prayer)).use { c ->
+            if (c.moveToFirst() && !c.isNull(0)) c.getInt(0) != 0 else def
+        }
+
+    fun setAdhanEnabled(prayer: String, on: Boolean) {
+        writableDatabase.execSQL("UPDATE reminders SET adhan_enabled = ? WHERE prayer = ?", arrayOf(if (on) 1 else 0, prayer))
+        writableDatabase.execSQL("INSERT OR IGNORE INTO reminders (prayer, offset_min, enabled, sound, adhan_enabled, reminder_enabled) VALUES (?, 0, 1, 'adhan', ?, 1)", arrayOf(prayer, if (on) 1 else 0))
+    }
+
+    fun setReminderEnabled(prayer: String, on: Boolean) {
+        writableDatabase.execSQL("UPDATE reminders SET reminder_enabled = ? WHERE prayer = ?", arrayOf(if (on) 1 else 0, prayer))
+        writableDatabase.execSQL("INSERT OR IGNORE INTO reminders (prayer, offset_min, enabled, sound, adhan_enabled, reminder_enabled) VALUES (?, 0, 1, 'adhan', 1, ?)", arrayOf(prayer, if (on) 1 else 0))
+    }
+
     fun clearAll() {
         val db = writableDatabase
-        for (t in listOf("adhkar_progress", "bookmarks", "reading_progress", "prayer_log", "daily_cache", "activity", "read_pages")) {
+        for (t in listOf("adhkar_progress", "bookmarks", "reading_progress", "prayer_log", "daily_cache", "activity", "read_pages", "adhkar_fav")) {
             db.execSQL("DELETE FROM $t")
         }
     }

@@ -106,6 +106,8 @@ object Adhan {
             }
             if (set == null) continue
             Reminders.slotsFor(date, set, pre, now).forEach { slot ->
+                val allowed = if (slot.reminder) Store.isReminderOn(slot.prayer) else Store.isAdhanOn(slot.prayer)
+                if (!allowed) return@forEach
                 val millis = slot.at.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
                 val pending = pi(context, slot)
                 try {
@@ -130,6 +132,8 @@ class AdhanReceiver : BroadcastReceiver() {
         } catch (t: Throwable) {
         }
         if (!Store.notifications) return
+        val allowed = if (reminder) Store.isReminderOn(prayer) else Store.isAdhanOn(prayer)
+        if (!allowed) return
         Adhan.ensureChannels(context)
         val open = PendingIntent.getActivity(
             context, 0, Intent(context, MainActivity::class.java),

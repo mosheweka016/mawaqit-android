@@ -27,6 +27,10 @@ object Store {
     var guest by mutableStateOf(true)
     var userName by mutableStateOf("زائر")
     var systemDark by mutableStateOf(true)
+    var accountEmail by mutableStateOf<String?>(null)
+
+    val adhanFlags = androidx.compose.runtime.mutableStateMapOf<String, Boolean>()
+    val reminderFlags = androidx.compose.runtime.mutableStateMapOf<String, Boolean>()
 
     fun init(context: Context) {
         appContext = context.applicationContext
@@ -43,12 +47,97 @@ object Store {
         preAdhanMinutes = prefs.getInt("pre_adhan", 10)
         guest = prefs.getBoolean("guest", true)
         userName = prefs.getString("name", "زائر") ?: "زائر"
+        accountEmail = prefs.getString("drive_email", null)
+        loadPrayerFlags()
     }
 
     val isDark: Boolean get() = when (themeMode) {
         "dark" -> true
         "light" -> false
         else -> systemDark
+    }
+
+    val PRAYERS = listOf("fajr", "dhuhr", "asr", "maghrib", "isha")
+
+    private fun loadPrayerFlags() {
+        for (p in PRAYERS) {
+            adhanFlags[p] = try { db.adhanEnabled(p) } catch (t: Throwable) { true }
+            reminderFlags[p] = try { db.reminderEnabled(p) } catch (t: Throwable) { true }
+        }
+    }
+
+    /** Arabic prayer label -> stored key. */
+    fun prayerKey(arabic: String): String? = when (arabic) {
+        "الفجر" -> "fajr"
+        "الظهر" -> "dhuhr"
+        "العصر" -> "asr"
+        "المغرب" -> "maghrib"
+        "العشاء" -> "isha"
+        else -> null
+    }
+
+    fun prayerLabel(key: String): String = when (key) {
+        "fajr" -> "الفجر"
+        "dhuhr" -> "الظهر"
+        "asr" -> "العصر"
+        "maghrib" -> "المغرب"
+        "isha" -> "العشاء"
+        else -> key
+    }
+
+    fun isAdhanOn(arabicPrayer: String): Boolean {
+        val key = prayerKey(arabicPrayer) ?: return false
+        return adhanFlags[key] ?: true
+    }
+
+    fun isReminderOn(arabicPrayer: String): Boolean {
+        val key = prayerKey(arabicPrayer) ?: return false
+        return reminderFlags[key] ?: true
+    }
+
+    fun setAdhanOn(key: String, on: Boolean) {
+        adhanFlags[key] = on
+        try { db.setAdhanEnabled(key, on) } catch (t: Throwable) {}
+        rescheduleAlarms()
+    }
+
+    fun setReminderOn(key: String, on: Boolean) {
+        reminderFlags[key] = on
+        try { db.setReminderEnabled(key, on) } catch (t: Throwable) {}
+        rescheduleAlarms()
+    }
+
+    fun setAccount(email: String?) {
+        accountEmail = email
+        if (email == null) {
+            prefs.edit().remove("drive_email").putBoolean("drive_linked", false).putBoolean("drive_restored", false).apply()
+        } else {
+            prefs.edit().putString("drive_email", email).putBoolean("drive_linked", true).apply()
+        }
+    }
+
+    /** Signs the Google account out on this device. Local data stays as it is. */
+    fun signOutAccount() {
+        setAccount(null)
+        guest = true
+        userName = "زائر"
+        prefs.edit().putBoolean("guest", true).putString("name", "زائر").apply()
+    }
+
+    /** Wipes everything this app stores on the device. */
+    fun wipeLocalData() {
+        try { db.clearAll() } catch (t: Throwable) {}
+        prefs.edit().clear().apply()
+        guest = true
+        userName = "زائر"
+        accountEmail = null
+        cityLabel = "القاهرة، مصر"
+        lat = 30.0444
+        lng = 31.2357
+        notifications = true
+        preAdhanMinutes = 10
+        themeMode = "auto"
+        loadPrayerFlags()
     }
 
     fun applyTheme(mode: String) { themeMode = mode; prefs.edit().putString("theme", mode).apply() }
