@@ -62,12 +62,13 @@ fun SettingsScreen(
     var showPre by remember { mutableStateOf(false) }
     var confirmClear by remember { mutableStateOf(false) }
     var confirmDeleteAccount by remember { mutableStateOf(false) }
+    val appCtx = androidx.compose.ui.platform.LocalContext.current
     var locating by remember { mutableStateOf(false) }
     var locationMsg by remember { mutableStateOf<String?>(null) }
     val locationPermission = androidx.activity.compose.rememberLauncherForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
     ) { granted ->
-        if (granted) locateNow(ctx) { ok, lat, lng ->
+        if (granted) locateNow(appCtx) { ok, lat, lng ->
             locating = false
             if (ok) {
                 Store.useGpsLocation(lat, lng)
@@ -81,11 +82,11 @@ fun SettingsScreen(
         }
     }
     val locate: () -> Unit = {
-        val granted = androidx.core.content.ContextCompat.checkSelfPermission(ctx, android.Manifest.permission.ACCESS_FINE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        val granted = androidx.core.content.ContextCompat.checkSelfPermission(appCtx, android.Manifest.permission.ACCESS_FINE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED
         if (granted) {
             locating = true
             locationMsg = null
-            locateNow(ctx) { ok, lat, lng ->
+            locateNow(appCtx) { ok, lat, lng ->
                 locating = false
                 if (ok) {
                     Store.useGpsLocation(lat, lng)
