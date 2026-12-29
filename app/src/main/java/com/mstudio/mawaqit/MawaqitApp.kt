@@ -27,7 +27,7 @@ object CrashGuard {
      * Web3Forms access key for the developer's inbox. Crash reports only: nothing
      * is sent while the app runs normally, and no analytics or tracking is used.
      */
-    private const val WEB3FORMS_KEY = ""
+    private const val WEB3FORMS_KEY = "42f89342-a922-45e7-9988-5a86183033ee"
     private const val TAG = "MawaqitCrash"
 
     fun install(app: Application) {
