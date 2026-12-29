@@ -36,6 +36,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberCoroutineScope
 import android.app.Activity
 import com.mstudio.mawaqit.data.GoogleFlow
+import com.mstudio.mawaqit.data.RemoteConfig
 import com.mstudio.mawaqit.data.Store
 import kotlinx.coroutines.launch
 import com.mstudio.mawaqit.ui.screens.AdhkarScreen
@@ -43,6 +44,8 @@ import com.mstudio.mawaqit.ui.screens.BookmarksScreen
 import com.mstudio.mawaqit.ui.screens.ErrorScreen
 import com.mstudio.mawaqit.ui.screens.AdhkarReaderScreen
 import com.mstudio.mawaqit.ui.screens.HijriCalendarScreen
+import com.mstudio.mawaqit.ui.screens.MaintenanceScreen
+import com.mstudio.mawaqit.ui.screens.UpdateRequiredScreen
 import com.mstudio.mawaqit.ui.screens.PrivacyPolicyScreen
 import com.mstudio.mawaqit.ui.screens.TermsScreen
 import com.mstudio.mawaqit.ui.screens.HomeScreen
@@ -78,6 +81,15 @@ fun AppRoot(startEntered: Boolean, googleReady: Boolean) {
     var consentSender by remember { mutableStateOf<android.content.IntentSender?>(null) }
     var accountMsg by remember { mutableStateOf<String?>(null) }
     var consented by remember { mutableStateOf(Store.hasConsent()) }
+    val appContext = LocalContext.current
+    val versionCode = remember {
+        try { appContext.packageManager.getPackageInfo(appContext.packageName, 0).longVersionCode.toInt() } catch (t: Throwable) { 0 }
+    }
+    var cfgBusy by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        RemoteConfig.loadCached(appContext)
+        RemoteConfig.refresh(appContext)
+    }
 
     val flow = remember {
         GoogleFlow(
@@ -108,7 +120,21 @@ fun AppRoot(startEntered: Boolean, googleReady: Boolean) {
     MqTheme(dark = Store.isDark) {
         val c = LocalMqColors.current
         Box(Modifier.fillMaxSize().background(c.bg)) {
-            if (!entered) {
+            if (RemoteConfig.maintenance) {
+                MaintenanceScreen(
+                    message = RemoteConfig.maintenanceMessage,
+                    busy = cfgBusy,
+                    onRetry = {
+                        cfgBusy = true
+                        scope.launch {
+                            RemoteConfig.refresh(appContext, force = true)
+                            cfgBusy = false
+                        }
+                    }
+                )
+            } else if (RemoteConfig.needsUpdate(versionCode)) {
+                UpdateRequiredScreen(RemoteConfig.updateMessage, RemoteConfig.updateUrl)
+            } else if (!entered) {
                 Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
                     if (route == "privacy" || route == "terms") {
                         if (route == "privacy") PrivacyPolicyScreen(onBack = { route = null })

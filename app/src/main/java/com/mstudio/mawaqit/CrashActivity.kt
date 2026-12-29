@@ -75,6 +75,16 @@ class CrashActivity : Activity() {
         }
         row.addView(share)
 
+        val support = Button(this)
+        support.text = "الدعم الفني"
+        support.setOnClickListener {
+            try {
+                startActivity(com.mstudio.mawaqit.data.Support.whatsappIntent(this))
+            } catch (t: Throwable) {
+            }
+        }
+        row.addView(support)
+
         val close = Button(this)
         close.text = "إغلاق"
         close.setOnClickListener { finish() }

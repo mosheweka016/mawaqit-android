@@ -221,6 +221,10 @@ fun SettingsScreen(
             Column {
                 ListRow(MqIcon.Alert, "حول التطبيق", value = "1.6.0", onClick = { showAbout = true })
                 Sep()
+                ListRow(MqIcon.User, "الدعم الفني", subtitle = "واتساب — بيتبعت معاه إصدار التطبيق والجهاز", onClick = {
+                    try { ctx.startActivity(com.mstudio.mawaqit.data.Support.whatsappIntent(ctx)) } catch (t: Throwable) {}
+                })
+                Sep()
                 ListRow(MqIcon.Lock, "سياسة الخصوصية", onClick = onPrivacy)
                 Sep()
                 ListRow(MqIcon.Book, "شروط الاستخدام", onClick = onTerms)
