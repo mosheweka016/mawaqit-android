@@ -98,7 +98,7 @@ fun PrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifi
 }
 
 @Composable
-fun SecondaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, icon: MqIcon? = null) {
+fun SecondaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, icon: MqIcon? = null, enabled: Boolean = true) {
     val c = LocalMqColors.current
     Box(
         modifier
@@ -106,12 +106,12 @@ fun SecondaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modi
             .height(MqDims.btnHeight)
             .clip(RoundedCornerShape(MqDims.btnRadius))
             .border(1.dp, c.borderStrong, RoundedCornerShape(MqDims.btnRadius))
-            .clickable { onClick() },
+            .clickable(enabled = enabled) { onClick() },
         contentAlignment = Alignment.Center
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            if (icon != null) { MqIc(icon, 19.dp, c.textPri); Spacer(Modifier.width(8.dp)) }
-            Text(text, style = MqType.button, color = c.textPri)
+            if (icon != null) { MqIc(icon, 19.dp, if (enabled) c.textPri else c.textTer); Spacer(Modifier.width(8.dp)) }
+            Text(text, style = MqType.button, color = if (enabled) c.textPri else c.textTer)
         }
     }
 }

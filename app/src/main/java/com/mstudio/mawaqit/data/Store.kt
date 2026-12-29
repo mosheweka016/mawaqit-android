@@ -28,6 +28,7 @@ object Store {
     var userName by mutableStateOf("زائر")
     var systemDark by mutableStateOf(true)
     var accountEmail by mutableStateOf<String?>(null)
+    var consentDate by mutableStateOf<String?>(null)
 
     val adhanFlags = androidx.compose.runtime.mutableStateMapOf<String, Boolean>()
     val reminderFlags = androidx.compose.runtime.mutableStateMapOf<String, Boolean>()
@@ -48,6 +49,7 @@ object Store {
         guest = prefs.getBoolean("guest", true)
         userName = prefs.getString("name", "زائر") ?: "زائر"
         accountEmail = prefs.getString("drive_email", null)
+        consentDate = prefs.getString("consent_date", null)
         loadPrayerFlags()
     }
 
@@ -138,6 +140,16 @@ object Store {
         preAdhanMinutes = 10
         themeMode = "auto"
         loadPrayerFlags()
+    }
+
+    fun hasConsent(): Boolean = !consentDate.isNullOrBlank()
+
+    fun acceptConsent() {
+        if (consentDate.isNullOrBlank()) {
+            val today = LocalDate.now().toString()
+            consentDate = today
+            prefs.edit().putString("consent_date", today).apply()
+        }
     }
 
     fun applyTheme(mode: String) { themeMode = mode; prefs.edit().putString("theme", mode).apply() }

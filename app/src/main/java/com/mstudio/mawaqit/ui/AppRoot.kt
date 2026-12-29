@@ -77,6 +77,7 @@ fun AppRoot(startEntered: Boolean, googleReady: Boolean) {
     var googleError by remember { mutableStateOf<String?>(null) }
     var consentSender by remember { mutableStateOf<android.content.IntentSender?>(null) }
     var accountMsg by remember { mutableStateOf<String?>(null) }
+    var consented by remember { mutableStateOf(Store.hasConsent()) }
 
     val flow = remember {
         GoogleFlow(
@@ -115,7 +116,16 @@ fun AppRoot(startEntered: Boolean, googleReady: Boolean) {
                         return@Column
                     }
                     LoginScreen(
-                        onGuest = { Store.useGuest(true); Store.markEntered(); entered = true },
+                        onGuest = {
+                            if (consented) {
+                                Store.acceptConsent()
+                                Store.useGuest(true)
+                                Store.markEntered()
+                                entered = true
+                            }
+                        },
+                        consented = consented,
+                        onConsentChange = { consented = it },
                         googleReady = googleReady,
                         googleBusy = googleBusy,
                         googleError = googleError,
@@ -124,7 +134,8 @@ fun AppRoot(startEntered: Boolean, googleReady: Boolean) {
                         onGoogle = {
                             if (activity == null) {
                                 googleError = "مش عارفين نفتح تسجيل الدخول."
-                            } else if (!googleBusy) {
+                            } else if (!googleBusy && consented) {
+                                Store.acceptConsent()
                                 scope.launch { flow.start() }
                             }
                         }

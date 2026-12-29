@@ -210,6 +210,7 @@ class BootReceiver : BroadcastReceiver() {
             try {
                 Store.init(context)
                 Adhan.reschedule(context)
+                refreshWidgets(context)
             } catch (t: Throwable) {
             }
         }

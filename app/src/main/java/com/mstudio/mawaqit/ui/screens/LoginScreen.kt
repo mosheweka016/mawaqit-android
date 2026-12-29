@@ -33,7 +33,7 @@ import com.mstudio.mawaqit.ui.PrimaryButton
 import com.mstudio.mawaqit.ui.SecondaryButton
 
 @Composable
-fun LoginScreen(onGuest: () -> Unit, googleReady: Boolean, onGoogle: () -> Unit, googleBusy: Boolean = false, googleError: String? = null, onPrivacy: () -> Unit = {}, onTerms: () -> Unit = {}) {
+fun LoginScreen(onGuest: () -> Unit, googleReady: Boolean, onGoogle: () -> Unit, googleBusy: Boolean = false, googleError: String? = null, onPrivacy: () -> Unit = {}, onTerms: () -> Unit = {}, consented: Boolean = false, onConsentChange: (Boolean) -> Unit = {}) {
     val c = LocalMqColors.current
     Box(Modifier.fillMaxSize().background(c.bg)) {
         Column(
@@ -59,8 +59,8 @@ fun LoginScreen(onGuest: () -> Unit, googleReady: Boolean, onGoogle: () -> Unit,
             if (googleReady) {
                 PrimaryButton(
                     if (googleBusy) "بنجهز حسابك…" else "تسجيل الدخول بجوجل",
-                    onClick = { if (!googleBusy) onGoogle() },
-                    enabled = !googleBusy,
+                    onClick = { if (!googleBusy && consented) onGoogle() },
+                    enabled = !googleBusy && consented,
                     icon = MqIcon.Google
                 )
             } else {
@@ -83,20 +83,34 @@ fun LoginScreen(onGuest: () -> Unit, googleReady: Boolean, onGoogle: () -> Unit,
                 Text(googleError, style = MqType.helper, color = c.red, textAlign = TextAlign.Center)
             }
             Spacer(Modifier.height(10.dp))
-            SecondaryButton("تابع كضيف", onClick = onGuest, icon = MqIcon.Person)
+            SecondaryButton("تابع كضيف", onClick = { if (consented) onGuest() }, icon = MqIcon.Person, enabled = consented)
             Spacer(Modifier.height(12.dp))
             Text(
                 "الضيف: كل بياناتك محفوظة على هذا الجهاز بس.\nبحساب جوجل: تتحفظ في حسابك وترجع على أي جهاز.",
                 style = MqType.helper, color = c.textTer, textAlign = TextAlign.Center
             )
             Spacer(Modifier.height(10.dp))
-            Text("بالمتابعة انت موافق على", style = MqType.label, color = c.textTer, textAlign = TextAlign.Center)
-            Spacer(Modifier.height(2.dp))
-            Row(horizontalArrangement = Arrangement.Center, modifier = Modifier.fillMaxWidth()) {
-                Text("شروط الاستخدام", style = MqType.label, color = c.gold, modifier = Modifier.clickable { onTerms() })
-                Text(" · ", style = MqType.label, color = c.textTer)
-                Text("سياسة الخصوصية", style = MqType.label, color = c.gold, modifier = Modifier.clickable { onPrivacy() })
+            Row(
+                Modifier.fillMaxWidth().clickable { onConsentChange(!consented) }.padding(vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    Modifier.size(22.dp).clip(RoundedCornerShape(7.dp))
+                        .background(if (consented) c.gold else Color.Transparent)
+                        .border(1.5.dp, if (consented) c.gold else c.borderStrong, RoundedCornerShape(7.dp)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (consented) MqIc(MqIcon.Check, 14.dp, if (c.isDark) Color(0xFF1A1409) else Color.White)
+                }
+                Spacer(Modifier.width(8.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("أوافق على ", style = MqType.label, color = c.textSec)
+                    Text("شروط الاستخدام", style = MqType.label, color = c.gold, modifier = Modifier.clickable { onTerms() })
+                    Text(" و", style = MqType.label, color = c.textSec)
+                    Text("سياسة الخصوصية", style = MqType.label, color = c.gold, modifier = Modifier.clickable { onPrivacy() })
+                }
             }
+            Spacer(Modifier.height(6.dp))
             Spacer(Modifier.height(40.dp))
         }
     }
