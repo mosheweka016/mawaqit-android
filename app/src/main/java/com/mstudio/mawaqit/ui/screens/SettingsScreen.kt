@@ -28,6 +28,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.launch
 import com.mstudio.mawaqit.data.AsrMethod
 import com.mstudio.mawaqit.data.CalcMethod
 import com.mstudio.mawaqit.data.Cities
