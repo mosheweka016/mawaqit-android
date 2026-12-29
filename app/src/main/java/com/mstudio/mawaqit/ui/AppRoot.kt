@@ -43,6 +43,8 @@ import com.mstudio.mawaqit.ui.screens.BookmarksScreen
 import com.mstudio.mawaqit.ui.screens.ErrorScreen
 import com.mstudio.mawaqit.ui.screens.AdhkarReaderScreen
 import com.mstudio.mawaqit.ui.screens.HijriCalendarScreen
+import com.mstudio.mawaqit.ui.screens.PrivacyPolicyScreen
+import com.mstudio.mawaqit.ui.screens.TermsScreen
 import com.mstudio.mawaqit.ui.screens.HomeScreen
 import com.mstudio.mawaqit.ui.screens.LoginScreen
 import com.mstudio.mawaqit.ui.screens.ProfileScreen
@@ -107,11 +109,18 @@ fun AppRoot(startEntered: Boolean, googleReady: Boolean) {
         Box(Modifier.fillMaxSize().background(c.bg)) {
             if (!entered) {
                 Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
+                    if (route == "privacy" || route == "terms") {
+                        if (route == "privacy") PrivacyPolicyScreen(onBack = { route = null })
+                        else TermsScreen(onBack = { route = null })
+                        return@Column
+                    }
                     LoginScreen(
                         onGuest = { Store.useGuest(true); Store.markEntered(); entered = true },
                         googleReady = googleReady,
                         googleBusy = googleBusy,
                         googleError = googleError,
+                        onPrivacy = { route = "privacy" },
+                        onTerms = { route = "terms" },
                         onGoogle = {
                             if (activity == null) {
                                 googleError = "مش عارفين نفتح تسجيل الدخول."
@@ -136,11 +145,15 @@ fun AppRoot(startEntered: Boolean, googleReady: Boolean) {
                                 onDeleteAccount = { scope.launch { flow.deleteAccount() } },
                                 onRestoreDrive = { scope.launch { flow.restoreFromDrive() } },
                                 accountBusy = googleBusy,
-                                accountMessage = accountMsg
+                                accountMessage = accountMsg,
+                                onPrivacy = { route = "privacy" },
+                                onTerms = { route = "terms" }
                             )
                             route == "reader" -> QuranReaderScreen(surahNumber = routeArg, startAyah = routeAyah, onBack = { route = null })
                             route == "bookmarks" -> BookmarksScreen(onBack = { route = null }, onOpen = { n, a -> routeArg = n; routeAyah = a; route = "reader" })
                             route == "calendar" -> HijriCalendarScreen(onBack = { route = null })
+                            route == "privacy" -> PrivacyPolicyScreen(onBack = { route = null })
+                            route == "terms" -> TermsScreen(onBack = { route = null })
                             route == "adhkar" -> AdhkarReaderScreen(categoryId = if (routeArg == 0) "morning" else "evening", onBack = { route = null })
                             else -> when (tab) {
                                 0 -> if (Store.todaySet().fajr.isNaN()) {

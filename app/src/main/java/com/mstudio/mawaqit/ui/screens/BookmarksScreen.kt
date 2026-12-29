@@ -1,6 +1,8 @@
 package com.mstudio.mawaqit.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.width
@@ -12,6 +14,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -48,7 +51,7 @@ fun BookmarksScreen(onBack: () -> Unit, onOpen: (Int, Int) -> Unit) {
     var editing by remember { mutableStateOf<Pair<Int, Int>?>(null) }
     var noteText by remember { mutableStateOf("") }
 
-    Column(Modifier.fillMaxWidth().padding(horizontal = MqDims.margin)) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = MqDims.margin)) {
         TopBar(title = "المحفوظات") {
             Box(Modifier.size(40.dp).clip(RoundedCornerShape(14.dp)).background(c.surface).border(1.dp, c.border, RoundedCornerShape(14.dp)).clickable { onBack() }, contentAlignment = Alignment.Center) {
                 MqIc(MqIcon.Back, 18.dp, c.textPri)

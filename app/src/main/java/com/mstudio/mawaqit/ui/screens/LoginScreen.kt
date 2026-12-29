@@ -1,7 +1,9 @@
 package com.mstudio.mawaqit.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -31,7 +33,7 @@ import com.mstudio.mawaqit.ui.PrimaryButton
 import com.mstudio.mawaqit.ui.SecondaryButton
 
 @Composable
-fun LoginScreen(onGuest: () -> Unit, googleReady: Boolean, onGoogle: () -> Unit, googleBusy: Boolean = false, googleError: String? = null) {
+fun LoginScreen(onGuest: () -> Unit, googleReady: Boolean, onGoogle: () -> Unit, googleBusy: Boolean = false, googleError: String? = null, onPrivacy: () -> Unit = {}, onTerms: () -> Unit = {}) {
     val c = LocalMqColors.current
     Box(Modifier.fillMaxSize().background(c.bg)) {
         Column(
@@ -87,6 +89,13 @@ fun LoginScreen(onGuest: () -> Unit, googleReady: Boolean, onGoogle: () -> Unit,
                 "الضيف: كل بياناتك محفوظة على هذا الجهاز بس.\nبحساب جوجل: تتحفظ في حسابك وترجع على أي جهاز.",
                 style = MqType.helper, color = c.textTer, textAlign = TextAlign.Center
             )
+            Spacer(Modifier.height(10.dp))
+            Row(horizontalArrangement = Arrangement.Center, modifier = Modifier.fillMaxWidth()) {
+                Text("بالمتابعة انت موافق على ", style = MqType.label, color = c.textTer)
+                Text("شروط الاستخدام", style = MqType.label, color = c.gold, modifier = Modifier.clickable { onTerms() })
+                Text(" و", style = MqType.label, color = c.textTer)
+                Text("سياسة الخصوصية", style = MqType.label, color = c.gold, modifier = Modifier.clickable { onPrivacy() })
+            }
             Spacer(Modifier.height(40.dp))
         }
     }

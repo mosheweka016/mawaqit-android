@@ -1,6 +1,8 @@
 package com.mstudio.mawaqit.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -8,6 +10,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -52,6 +55,8 @@ fun SettingsScreen(
     onSignOut: () -> Unit = {},
     onDeleteAccount: () -> Unit = {},
     onRestoreDrive: () -> Unit = {},
+    onPrivacy: () -> Unit = {},
+    onTerms: () -> Unit = {},
     accountBusy: Boolean = false,
     accountMessage: String? = null
 ) {
@@ -121,7 +126,7 @@ fun SettingsScreen(
     var theme by remember { mutableStateOf(Store.themeMode) }
     var notif by remember { mutableStateOf(Store.notifications) }
 
-    Column(Modifier.fillMaxWidth().padding(horizontal = MqDims.margin)) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = MqDims.margin)) {
         TopBar(title = "الإعدادات") {
             Box(Modifier.size(40.dp).clip(RoundedCornerShape(14.dp)).background(c.surface).border(1.dp, c.border, RoundedCornerShape(14.dp)).clickable { onBack() }, contentAlignment = Alignment.Center) {
                 MqIc(MqIcon.Back, 18.dp, c.textPri)
@@ -207,7 +212,11 @@ fun SettingsScreen(
         Spacer(Modifier.height(16.dp))
         MqCard(Modifier.fillMaxWidth(), pad = 0.dp) {
             Column {
-                ListRow(MqIcon.Alert, "حول التطبيق", value = "1.1.1", onClick = { showAbout = true })
+                ListRow(MqIcon.Alert, "حول التطبيق", value = "1.6.0", onClick = { showAbout = true })
+                Sep()
+                ListRow(MqIcon.Lock, "سياسة الخصوصية", onClick = onPrivacy)
+                Sep()
+                ListRow(MqIcon.Book, "شروط الاستخدام", onClick = onTerms)
                 Sep()
                 ListRow(MqIcon.Download, "نسخة احتياطية على الجهاز", subtitle = "تصدير إحصاءاتك ومحفوظاتك كملف", onClick = {
                     val data = com.mstudio.mawaqit.data.Backup.snapshot()
