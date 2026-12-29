@@ -90,10 +90,11 @@ fun LoginScreen(onGuest: () -> Unit, googleReady: Boolean, onGoogle: () -> Unit,
                 style = MqType.helper, color = c.textTer, textAlign = TextAlign.Center
             )
             Spacer(Modifier.height(10.dp))
+            Text("بالمتابعة انت موافق على", style = MqType.label, color = c.textTer, textAlign = TextAlign.Center)
+            Spacer(Modifier.height(2.dp))
             Row(horizontalArrangement = Arrangement.Center, modifier = Modifier.fillMaxWidth()) {
-                Text("بالمتابعة انت موافق على ", style = MqType.label, color = c.textTer)
                 Text("شروط الاستخدام", style = MqType.label, color = c.gold, modifier = Modifier.clickable { onTerms() })
-                Text(" و", style = MqType.label, color = c.textTer)
+                Text(" · ", style = MqType.label, color = c.textTer)
                 Text("سياسة الخصوصية", style = MqType.label, color = c.gold, modifier = Modifier.clickable { onPrivacy() })
             }
             Spacer(Modifier.height(40.dp))

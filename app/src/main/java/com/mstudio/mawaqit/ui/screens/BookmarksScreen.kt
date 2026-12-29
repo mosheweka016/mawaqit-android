@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -43,7 +44,10 @@ import com.mstudio.mawaqit.ui.TopBar
 fun BookmarksScreen(onBack: () -> Unit, onOpen: (Int, Int) -> Unit) {
     val c = LocalMqColors.current
     val context = LocalContext.current
-    val surahs = remember { QuranRepo.all(context) }
+    var surahs by remember { mutableStateOf<List<com.mstudio.mawaqit.data.Surah>>(emptyList()) }
+    LaunchedEffect(Unit) {
+        surahs = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { QuranRepo.all(context) }
+    }
     var reload by remember { mutableStateOf(0) }
     val items = remember(reload) {
         try { Store.db.bookmarksWithNotes() } catch (t: Throwable) { ArrayList<Triple<Int, Int, String>>() }

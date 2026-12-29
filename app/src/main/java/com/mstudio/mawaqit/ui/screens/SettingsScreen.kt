@@ -174,6 +174,11 @@ fun SettingsScreen(
                 ListRow(MqIcon.Clock, "تنبيه قبل الأذان", value = "${Store.preAdhanMinutes} دقائق", onClick = { showPre = true })
                 Sep()
                 ListRow(MqIcon.Moon, "صوت الأذان", value = soundLabel(Store.adhanSound), onClick = { showSound = true })
+                Sep()
+                Text(
+                    "لو الإشعارات مش بتظهر: اتأكد إن إذن الإشعارات مفتوح للتطبيق من إعدادات أندرويد، واستثنيه من تحسين البطارية عشان التنبيه مييجيش متأخر.",
+                    style = MqType.label, color = c.textTer, modifier = Modifier.padding(14.dp)
+                )
             }
         }
         Spacer(Modifier.height(16.dp))
@@ -201,8 +206,10 @@ fun SettingsScreen(
                     Sep()
                     ListRow(MqIcon.Back, "تسجيل الخروج", subtitle = "بيوقف المزامنة وبياناتك المحلية تفضل زي ما هي", onClick = { onSignOut() })
                 }
-                Sep()
-                ListRow(MqIcon.Trash, "حذف الحساب", subtitle = "بيمسح بياناتك من الجهاز ومن ملف Drive — مش بيحذف حساب جوجل نفسه", danger = true, onClick = { confirmDeleteAccount = true })
+                if (email != null) {
+                    Sep()
+                    ListRow(MqIcon.Trash, "حذف الحساب", subtitle = "بيمسح بياناتك من الجهاز ومن ملف Drive — مش بيحذف حساب جوجل نفسه", danger = true, onClick = { confirmDeleteAccount = true })
+                }
                 if (accountMessage != null) {
                     Sep()
                     Text(accountMessage, style = MqType.helper, color = c.textSec, modifier = Modifier.padding(14.dp))
@@ -299,7 +306,7 @@ fun SettingsScreen(
     if (confirmDeleteAccount) {
         ConfirmSheet(
             title = "حذف الحساب؟",
-            body = "هيتشال كل حاجة: بياناتك على الجهاز، وملف النسخة الاحتياطية اللي في حسابك على Google Drive، وهتخرج من الحساب. ده مش بيحذف حساب جوجل نفسه. مفيش رجوع بعد كده.",
+            body = "هيتشال كل حاجة: بياناتك على الجهاز، وملف النسخة الاحتياطية اللي في حسابك على Google Drive، وهتخرج من الحساب. ده مش بيحذف حساب جوجل نفسه. لو مفيش نت ساعتها، بيانات الجهاز هتتمسح وهتخرج من الحساب، وملف Drive ممكن يفضل — تقدر تمسحه من حسابك. مفيش رجوع بعد كده.",
             confirmLabel = "احذف الحساب",
             cancelLabel = "رجوع",
             danger = true,
