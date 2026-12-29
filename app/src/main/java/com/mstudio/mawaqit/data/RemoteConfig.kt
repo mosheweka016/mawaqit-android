@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import android.util.Log
 import org.json.JSONObject
 import java.io.BufferedReader
 import java.io.InputStreamReader
@@ -18,7 +19,10 @@ import java.net.URL
  * the app never blocks because the file is missing or the network is down.
  */
 object RemoteConfig {
-    const val URL_MAIN = "https://raw.githubusercontent.com/mosheweka016/mawaqit-config/main/config.json"
+    const val URL_RAW = "https://raw.githubusercontent.com/mosheweka016/mawaqit-config/main/config.json"
+    /** The API endpoint is not served from the raw CDN cache, so it reflects a new commit immediately. */
+    const val URL_API = "https://api.github.com/repos/mosheweka016/mawaqit-config/contents/config.json"
+    const val URL_MAIN = URL_RAW
     private const val MIN_REFRESH_MS = 15 * 60 * 1000L
 
     var maintenance by mutableStateOf(false)
@@ -33,6 +37,11 @@ object RemoteConfig {
         private set
     var checkedAt by mutableStateOf(0L)
         private set
+    /** Diagnostics shown in Settings so a real device can tell us what happened. */
+    var lastResult by mutableStateOf("لسه محصلش فحص")
+        private set
+    var lastSource by mutableStateOf("")
+        private set
 
     fun loadCached(context: Context) {
         val prefs = context.getSharedPreferences("mawaqit", Context.MODE_PRIVATE)
@@ -44,24 +53,27 @@ object RemoteConfig {
         updateUrl = prefs.getString("cfg_upd_url", updateUrl) ?: updateUrl
     }
 
-    /** Fetches the file; returns true when it got a usable answer. Never throws. */
+    /** Fetches the config; returns true when it got a usable answer. Never throws. */
     suspend fun refresh(context: Context, force: Boolean = false): Boolean = withContext(Dispatchers.IO) {
-        if (!force && System.currentTimeMillis() - checkedAt < MIN_REFRESH_MS) return@withContext false
-        try {
-            val conn = URL(URL_MAIN).openConnection() as HttpURLConnection
-            conn.connectTimeout = 8000
-            conn.readTimeout = 8000
-            conn.setRequestProperty("Cache-Control", "no-cache")
-            val body = try {
-                if (conn.responseCode in 200..299) {
-                    BufferedReader(InputStreamReader(conn.inputStream, "UTF-8")).use { it.readText() }
-                } else {
-                    ""
-                }
-            } finally {
-                conn.disconnect()
-            }
-            if (body.isBlank()) return@withContext false
+        if (!force && System.currentTimeMillis() - checkedAt < MIN_REFRESH_MS) {
+            lastResult = "آخر فحص قريب — مفيش محاولة جديدة"
+            return@withContext false
+        }
+        val viaApi = fetchJson(URL_API, useApi = true)
+        val body = if (viaApi != null) {
+            lastSource = "api"
+            viaApi
+        } else {
+            val viaRaw = fetchJson(URL_RAW + "?t=" + (System.currentTimeMillis() / 60000), useApi = false)
+            if (viaRaw != null) lastSource = "raw"
+            viaRaw
+        }
+        if (body == null) {
+            lastResult = "فشل الاتصال بالملف"
+            Log.w("RemoteConfig", "config fetch failed")
+            return@withContext false
+        }
+        return@withContext try {
             val json = JSONObject(body)
             maintenance = json.optBoolean("maintenance", false)
             maintenanceMessage = json.optString("maintenance_message", maintenanceMessage).ifBlank { maintenanceMessage }
@@ -69,6 +81,7 @@ object RemoteConfig {
             updateMessage = json.optString("update_message", updateMessage).ifBlank { updateMessage }
             updateUrl = json.optString("update_url", updateUrl).ifBlank { updateUrl }
             checkedAt = System.currentTimeMillis()
+            lastResult = if (maintenance) "تم — وضع الصيانة مفعّل" else "تم — التطبيق شغال عادي"
             val prefs = context.getSharedPreferences("mawaqit", Context.MODE_PRIVATE)
             prefs.edit()
                 .putLong("cfg_at", checkedAt)
@@ -80,7 +93,36 @@ object RemoteConfig {
                 .apply()
             true
         } catch (t: Throwable) {
+            lastResult = "الملف وصل بس مش مقروء"
             false
+        }
+    }
+
+    private fun fetchJson(url: String, useApi: Boolean): String? {
+        return try {
+            val conn = URL(url).openConnection() as HttpURLConnection
+            conn.connectTimeout = 8000
+            conn.readTimeout = 8000
+            conn.setRequestProperty("Cache-Control", "no-cache")
+            conn.setRequestProperty("Accept", if (useApi) "application/vnd.github+json" else "application/json")
+            val text = try {
+                if (conn.responseCode in 200..299) {
+                    BufferedReader(InputStreamReader(conn.inputStream, "UTF-8")).use { it.readText() }
+                } else {
+                    null
+                }
+            } finally {
+                conn.disconnect()
+            }
+            if (text.isNullOrBlank()) return null
+            if (!useApi) return text
+            // The contents API wraps the file as base64 with newlines.
+            val content = JSONObject(text).optString("content", "")
+            if (content.isBlank()) return null
+            val clean = content.replace("\n", "").replace("\r", "")
+            String(android.util.Base64.decode(clean, android.util.Base64.DEFAULT), Charsets.UTF_8)
+        } catch (t: Throwable) {
+            null
         }
     }
 

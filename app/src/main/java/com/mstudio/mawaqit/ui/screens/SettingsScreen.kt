@@ -68,6 +68,7 @@ fun SettingsScreen(
     var confirmClear by remember { mutableStateOf(false) }
     var confirmDeleteAccount by remember { mutableStateOf(false) }
     var showSound by remember { mutableStateOf(false) }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
     val appCtx = androidx.compose.ui.platform.LocalContext.current
     var locating by remember { mutableStateOf(false) }
     var locationMsg by remember { mutableStateOf<String?>(null) }
@@ -220,6 +221,18 @@ fun SettingsScreen(
         MqCard(Modifier.fillMaxWidth(), pad = 0.dp) {
             Column {
                 ListRow(MqIcon.Alert, "حول التطبيق", value = "1.6.0", onClick = { showAbout = true })
+                Sep()
+                ListRow(
+                    MqIcon.Refresh,
+                    "فحص إعدادات التطبيق",
+                    subtitle = com.mstudio.mawaqit.data.RemoteConfig.lastResult +
+                        (if (com.mstudio.mawaqit.data.RemoteConfig.lastSource.isNotBlank()) " · " + com.mstudio.mawaqit.data.RemoteConfig.lastSource else ""),
+                    onClick = {
+                        scope.launch {
+                            com.mstudio.mawaqit.data.RemoteConfig.refresh(ctx, force = true)
+                        }
+                    }
+                )
                 Sep()
                 ListRow(MqIcon.User, "الدعم الفني", subtitle = "واتساب — بيتبعت معاه إصدار التطبيق والجهاز", onClick = {
                     try { ctx.startActivity(com.mstudio.mawaqit.data.Support.whatsappIntent(ctx)) } catch (t: Throwable) {}
