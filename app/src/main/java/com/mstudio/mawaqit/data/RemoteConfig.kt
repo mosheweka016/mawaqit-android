@@ -19,7 +19,7 @@ import java.net.URL
  */
 object RemoteConfig {
     const val URL_MAIN = "https://raw.githubusercontent.com/mosheweka016/mawaqit-config/main/config.json"
-    private const val MIN_REFRESH_MS = 6 * 60 * 60 * 1000L
+    private const val MIN_REFRESH_MS = 15 * 60 * 1000L
 
     var maintenance by mutableStateOf(false)
         private set
