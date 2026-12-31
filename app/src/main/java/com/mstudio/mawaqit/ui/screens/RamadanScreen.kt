@@ -144,21 +144,6 @@ fun RamadanScreen(onOpenSettings: () -> Unit, onOpenMoon: () -> Unit = {}, onOpe
             Spacer(Modifier.height(8.dp))
         }
 
-        Spacer(Modifier.height(6.dp))
-        SectionLabel("رؤية الهلال")
-        Spacer(Modifier.height(8.dp))
-        MqCard(Modifier.fillMaxWidth()) {
-            Row(Modifier.fillMaxWidth().clickable { onOpenMoon() }, verticalAlignment = Alignment.CenterVertically) {
-                MqIc(MqIcon.Moon, 18.dp, c.gold)
-                Spacer(Modifier.width(10.dp))
-                Column(Modifier.weight(1f)) {
-                    Text("الأهلة", style = MqType.cardTitle, color = c.textPri)
-                    Text("خريطة رؤية الهلال شهر بشهر من مركز الفلك الدولي", style = MqType.label, color = c.textTer)
-                }
-                MqIc(MqIcon.Chevron, 16.dp, c.textTer)
-            }
-        }
-
         MqCard(Modifier.fillMaxWidth()) {
             Row(Modifier.fillMaxWidth().clickable { onOpenTawasheeh() }, verticalAlignment = Alignment.CenterVertically) {
                 MqIc(MqIcon.Play, 18.dp, c.gold)
@@ -208,6 +193,53 @@ fun RamadanScreen(onOpenSettings: () -> Unit, onOpenMoon: () -> Unit = {}, onOpe
                     }
                     MqSwitch(Store.ramadanTheme) { Store.updateRamadanTheme(it) }
                 }
+            }
+        }
+        Spacer(Modifier.height(20.dp))
+    }
+}
+
+/**
+ * Shown when the Ramadan tab is tapped before the section opens. The tab stays in the bar; this
+ * explains when it opens and how long is left, instead of hiding the tab or opening it early.
+ */
+@Composable
+fun RamadanLockedScreen() {
+    val c = LocalMqColors.current
+    val today = LocalDate.now()
+    val days = Ramadan.daysToOpen(today)
+    Column(Modifier.fillMaxWidth().padding(horizontal = MqDims.margin)) {
+        TopBar(title = "رمضان")
+        Spacer(Modifier.height(10.dp))
+        MqCard(Modifier.fillMaxWidth()) {
+            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                Box(
+                    Modifier.size(64.dp).clip(RoundedCornerShape(22.dp)).background(c.gold.copy(alpha = 0.14f)),
+                    contentAlignment = Alignment.Center
+                ) { MqIc(MqIcon.Moon, 26.dp, c.gold) }
+                Spacer(Modifier.height(14.dp))
+                Text("قسم رمضان لسه مقفول", style = MqType.cardTitle, color = c.textPri)
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    "بيفتح يوم ${arNum(7)} يناير ${arNum(2027)} — باقي ${arNum(days)} يوم.",
+                    style = MqType.body, color = c.textSec
+                )
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    "لما يفتح هتلاقي الإمساكية وعدّاد الإفطار والتراويح وورد القرآن والأدعية وتواشيح رمضان.",
+                    style = MqType.helper, color = c.textTer
+                )
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+        MqCard(Modifier.fillMaxWidth()) {
+            Column(Modifier.fillMaxWidth()) {
+                Text("في الوقت الحالي", style = MqType.label, color = c.gold)
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    "تقدر تستخدم باقي التطبيق عادي: المواقيت والأذان، القرآن، الأذكار، والتقويم الهجري.",
+                    style = MqType.helper, color = c.textSec
+                )
             }
         }
         Spacer(Modifier.height(20.dp))

@@ -54,6 +54,15 @@ object Ramadan {
 
     fun isEid(today: LocalDate): Boolean = dayNumber(today) == rawDays + 1
 
+    /** The section stays in the tab bar, but it only opens from this date. */
+    val openDate: LocalDate get() = LocalDate.of(2027, 1, 7)
+
+    fun isOpen(today: LocalDate): Boolean = !today.isBefore(openDate)
+
+    /** Days left before the section opens (0 once it is open). */
+    fun daysToOpen(today: LocalDate): Int =
+        ChronoUnit.DAYS.between(today, openDate).coerceAtLeast(0).toInt()
+
     /** True after Eid: the month is behind us and the section shows the next one. */
     fun isOver(today: LocalDate): Boolean = dayNumber(today) > rawDays + 1
 

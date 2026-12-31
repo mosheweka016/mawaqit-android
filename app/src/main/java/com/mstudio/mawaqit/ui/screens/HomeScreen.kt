@@ -51,7 +51,7 @@ import java.time.LocalDateTime
 import java.util.Locale
 
 @Composable
-fun HomeScreen(onOpenQuran: () -> Unit, onOpenAdhkar: () -> Unit, onOpenRamadan: () -> Unit, onOpenSettings: () -> Unit, onOpenProfile: () -> Unit = {}, onOpenCalendar: () -> Unit = {}) {
+fun HomeScreen(onOpenQuran: () -> Unit, onOpenAdhkar: () -> Unit, onOpenRamadan: () -> Unit, onOpenSettings: () -> Unit, onOpenProfile: () -> Unit = {}, onOpenCalendar: () -> Unit = {}, onOpenMoon: () -> Unit = {}) {
     var toolsOpen by remember { mutableStateOf(false) }
     val c = LocalMqColors.current
     val today = remember { LocalDate.now(Store.cityZone()) }
@@ -222,6 +222,7 @@ fun HomeScreen(onOpenQuran: () -> Unit, onOpenAdhkar: () -> Unit, onOpenRamadan:
                 Spacer(Modifier.height(6.dp))
                 com.mstudio.mawaqit.ui.ListRow(MqIcon.Book, "القرآن", subtitle = "114 سورة وتلاوة", onClick = { toolsOpen = false; onOpenQuran() })
                 com.mstudio.mawaqit.ui.ListRow(MqIcon.Sparkle, "الأذكار", subtitle = "صباح ومساء وبعد الصلاة والنوم", onClick = { toolsOpen = false; onOpenAdhkar() })
+                com.mstudio.mawaqit.ui.ListRow(MqIcon.Moon, "الأهلة", subtitle = "خرائط رؤية الهلال شهر بشهر", onClick = { toolsOpen = false; onOpenMoon() })
                 com.mstudio.mawaqit.ui.ListRow(MqIcon.Moon, "رمضان", subtitle = "الإمساكية والأهلة والأدعية", onClick = { toolsOpen = false; onOpenRamadan() })
                 com.mstudio.mawaqit.ui.ListRow(MqIcon.Person, "الملف الشخصي", subtitle = "إحصاءاتك على الجهاز", onClick = { toolsOpen = false; onOpenProfile() })
                 com.mstudio.mawaqit.ui.ListRow(MqIcon.Gear, "الإعدادات", subtitle = "الحساب والتنبيهات والوضع", onClick = { toolsOpen = false; onOpenSettings() })

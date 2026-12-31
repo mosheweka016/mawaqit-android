@@ -49,6 +49,7 @@ import com.mstudio.mawaqit.ui.screens.HijriCalendarScreen
 import com.mstudio.mawaqit.ui.screens.MaintenanceScreen
 import com.mstudio.mawaqit.ui.screens.MoonSightingScreen
 import com.mstudio.mawaqit.ui.screens.TawasheehScreen
+import com.mstudio.mawaqit.ui.screens.RamadanLockedScreen
 import com.mstudio.mawaqit.ui.screens.UpdateRequiredScreen
 import com.mstudio.mawaqit.ui.screens.PrivacyPolicyScreen
 import com.mstudio.mawaqit.ui.screens.TermsScreen
@@ -241,9 +242,17 @@ fun AppRoot(startEntered: Boolean, googleReady: Boolean) {
                                     onOpenRamadan = { tab = "ramadan" },
                                     onOpenSettings = { route = "settings" },
                                     onOpenProfile = { tab = "profile" },
-                                    onOpenCalendar = { route = "calendar" }
+                                    onOpenCalendar = { route = "calendar" },
+                                    onOpenMoon = { routeYear = 0; routeMonth = 0; route = "moonsighting" }
                                 ) }
-                                "ramadan" -> Scrollable { RamadanScreen(onOpenSettings = { route = "settings" }, onOpenMoon = { routeYear = 0; routeMonth = 0; route = "moonsighting" }, onOpenTawasheeh = { route = "tawasheeh" }) }
+                                "ramadan" -> if (!com.mstudio.mawaqit.data.Ramadan.isOpen(java.time.LocalDate.now())) {
+                                    Scrollable { RamadanLockedScreen() }
+                                } else Scrollable {
+                                    RamadanScreen(
+                                        onOpenSettings = { route = "settings" },
+                                        onOpenTawasheeh = { route = "tawasheeh" }
+                                    )
+                                }
                                 "quran" -> QuranScreen(
                                     onOpenSurah = { n, a -> routeArg = n; routeAyah = a; route = "reader" },
                                     onOpenReciters = { route = "reciters" },
