@@ -34,7 +34,16 @@ class PlaybackService : Service() {
         private const val ACTION_TOGGLE = "mawaqit.playback.TOGGLE"
         private const val ACTION_STOP = "mawaqit.playback.STOP"
 
-        /** Starts (or refreshes) the foreground notification. Safe to call from anywhere. */
+        /**
+         * True between onCreate and onDestroy. Starting a foreground service is only safe while the
+         * app is in the foreground and its main thread is running; asking for one from a callback
+         * that fires later (a slow network prepare, a frozen process) is what Android punishes with
+         * ForegroundServiceDidNotStartInTimeException, so those paths call [ensureRunning] instead.
+         */
+        @Volatile
+        private var running = false
+
+        /** Starts (or refreshes) the foreground notification. Call it from the UI, before preparing. */
         fun start(context: Context?) {
             val ctx = context ?: return
             // Nothing is loaded, so there is no notification to show. Asking for a foreground
@@ -45,8 +54,13 @@ class PlaybackService : Service() {
                 val i = Intent(ctx, PlaybackService::class.java).setAction(ACTION_SYNC)
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) ctx.startForegroundService(i) else ctx.startService(i)
             } catch (t: Throwable) {
-                // Android can refuse a background start; playback then simply keeps running without it.
+                Log.w("PlaybackService", "start refused: ${t.javaClass.simpleName} ${t.message}")
             }
+        }
+
+        /** Refreshes an already running service; never starts one from a late callback. */
+        fun ensureRunning(context: Context?) {
+            if (running) start(context)
         }
 
         fun update(context: Context?) = start(context)
@@ -66,6 +80,10 @@ class PlaybackService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        running = true
+        // The five-second clock starts the moment startForegroundService() is called, so the plain
+        // notification goes up here, before anything else in this service can run or throw.
+        postForeground(base())
         ensureSession()
     }
 
@@ -76,6 +94,7 @@ class PlaybackService : Service() {
         } catch (t: Throwable) {
         }
         session = null
+        running = false
         super.onDestroy()
     }
 
@@ -93,6 +112,7 @@ class PlaybackService : Service() {
             ACTION_TOGGLE -> if (QuranPlayer.playing) QuranPlayer.pause() else QuranPlayer.resumeOrPlay()
             ACTION_STOP -> {
                 QuranPlayer.stop()
+                stopForegroundCompat()
                 stopSelf()
                 return START_NOT_STICKY
             }
@@ -105,7 +125,9 @@ class PlaybackService : Service() {
         // The full notification (surah, reciter, media session) replaces the plain one. A failure
         // here keeps the plain notification instead of leaving the service without one.
         postForeground(build())
-        return START_STICKY
+        // Not sticky: a system restart would bring the service back with no player behind it, and a
+        // restart while the process is frozen is exactly what trips the five-second rule.
+        return START_NOT_STICKY
     }
 
     private fun postForeground(n: Notification): Boolean = try {
@@ -116,7 +138,7 @@ class PlaybackService : Service() {
         }
         true
     } catch (t: Throwable) {
-        Log.w("PlaybackService", "startForeground refused: ${t.message}")
+        Log.e("PlaybackService", "startForeground refused: ${t.javaClass.simpleName} ${t.message}")
         false
     }
 

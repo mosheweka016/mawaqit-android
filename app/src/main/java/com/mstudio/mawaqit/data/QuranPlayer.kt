@@ -117,8 +117,10 @@ object QuranPlayer {
         error = null
         notice = null
         if (segmentEnd < a) clearSegment()
-        // The foreground service is started from onPrepared, once a player really exists. Starting it
-        // here and stopping it again on an instant failure is what Android 12+ punishes.
+        // Start the foreground service here, on the UI thread and with the app in the foreground.
+        // Doing it later from onPrepared meant a slow stream (archive.org) or a screen that went off
+        // first could hand Android a start it never got a notification for, which kills the app.
+        PlaybackService.start(c)
         val downloaded = Audio.isDownloaded(c, reciterId, s)
         val online = Audio.hasNetwork(c)
         if (reciter.tracksAyah && (online || !downloaded)) {
@@ -191,7 +193,7 @@ object QuranPlayer {
             return
         }
         playing = true
-        PlaybackService.start(ctx)
+        PlaybackService.ensureRunning(ctx)
     }
 
     fun stop() {
@@ -226,6 +228,7 @@ object QuranPlayer {
         mode = "tawsheeh"
         externalTitle = title
         externalSubtitle = subtitle
+        PlaybackService.start(ctx)
         start(url, { onTawsheehDone() }, {
             error = "الرابط مش راضي يشتغل. اتأكد من الاتصال بالنت وجرّب تاني."
             endPlayback()
@@ -351,7 +354,7 @@ object QuranPlayer {
             requestFocus()
             runCatching { it.start() }
             playing = true
-            PlaybackService.start(ctx)
+            PlaybackService.ensureRunning(ctx)
         }
         p.setOnCompletionListener {
             playing = false
