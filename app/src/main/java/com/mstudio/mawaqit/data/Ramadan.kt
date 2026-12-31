@@ -54,6 +54,13 @@ object Ramadan {
 
     fun isEid(today: LocalDate): Boolean = dayNumber(today) == rawDays + 1
 
+    /** True after Eid: the month is behind us and the section shows the next one. */
+    fun isOver(today: LocalDate): Boolean = dayNumber(today) > rawDays + 1
+
+    /** Days until the next Ramadan starts (0 on its first day). */
+    fun daysToNext(today: LocalDate): Int =
+        ChronoUnit.DAYS.between(shifted(today), Hijri.rawFirstOfMonth(HIJRI_YEAR + 1, 9)).toInt()
+
     fun daysLeft(today: LocalDate): Int = (dayNumber(today) - 1).coerceAtLeast(0)
 
     fun daysRemaining(today: LocalDate): Int = (rawDays - dayNumber(today) + 1).coerceAtLeast(0)

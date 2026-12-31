@@ -109,10 +109,9 @@ fun RamadanScreen(onOpenSettings: () -> Unit, onOpenMoon: () -> Unit = {}) {
             Spacer(Modifier.height(12.dp))
         }
 
-        WirdCard(today = today, refresh = refresh) { refresh += 1 }
-        Spacer(Modifier.height(12.dp))
-
         if (fasting) {
+            WirdCard(today = today, refresh = refresh) { refresh += 1 }
+            Spacer(Modifier.height(12.dp))
             SadaqahCard(today = today, refresh = refresh) { refresh += 1 }
             Spacer(Modifier.height(12.dp))
             KidsFastingCard(now = now, today = today, refresh = refresh) { refresh += 1 }
@@ -224,6 +223,7 @@ private fun HeroCard(day: Int, today: LocalDate) {
             Text(
                 when {
                     Ramadan.isEid(today) -> "عيد فطر مبارك"
+                    Ramadan.isOver(today) -> "رمضان ١٤٤٨ خلص"
                     day >= 1 -> "رمضان كريم"
                     else -> "باقي على رمضان"
                 },
@@ -232,6 +232,14 @@ private fun HeroCard(day: Int, today: LocalDate) {
             Spacer(Modifier.height(6.dp))
             if (Ramadan.isEid(today)) {
                 Text("تقبّل الله صيامك وقيامك", style = MqType.cardTitle, color = c.textPri)
+            } else if (Ramadan.isOver(today)) {
+                Text(arNum(Ramadan.daysToNext(today)), style = MqType.hero.copy(fontSize = 46.sp, lineHeight = 52.sp), color = c.textPri)
+                Text("يوم على رمضان ١٤٤٩", style = MqType.label, color = c.textSec)
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    "تقبّل الله منك. الأذكار والأدعية والإمساكية والأهلة فاضلين هنا طول السنة.",
+                    style = MqType.helper, color = c.textSec
+                )
             } else {
                 val big = if (day >= 1) day else (1 - day)
                 Text(arNum(big), style = MqType.hero.copy(fontSize = 46.sp, lineHeight = 52.sp), color = c.textPri)
@@ -249,7 +257,7 @@ private fun HeroCard(day: Int, today: LocalDate) {
             }
             Spacer(Modifier.height(10.dp))
             ProgressBar(
-                if (day >= 1) (day.toFloat() / Ramadan.totalDays()) else 0f,
+                if (day in 1..Ramadan.totalDays()) (day.toFloat() / Ramadan.totalDays()) else 0f,
                 height = 8.dp, color = c.green
             )
         }

@@ -36,7 +36,6 @@ object Store {
     /** ±days the user moves the Hijri date (local moon sighting). */
     var hijriOffset by mutableStateOf(0)
     var ramadanTheme by mutableStateOf(true)
-    var ramadanPreview by mutableStateOf(false)
     var ramadanNotifs by mutableStateOf(true)
     /** Juz finished in this Ramadan's khatma. */
     var khatmaFinished by mutableStateOf(0)
@@ -72,7 +71,6 @@ object Store {
         inlineTafsir = prefs.getBoolean("inline_tafsir", true)
         hijriOffset = prefs.getInt("hijri_offset", 0)
         ramadanTheme = prefs.getBoolean("ramadan_theme", true)
-        ramadanPreview = prefs.getBoolean("ramadan_preview", false)
         ramadanNotifs = prefs.getBoolean("ramadan_notifs", true)
         khatmaFinished = prefs.getInt("khatma_finished", 0)
         kidsStart = prefs.getLong("kids_start", 0L)
@@ -175,7 +173,6 @@ object Store {
         inlineTafsir = true
         hijriOffset = 0
         ramadanTheme = true
-        ramadanPreview = false
         ramadanNotifs = true
         khatmaFinished = 0
         kidsStart = 0L
@@ -198,7 +195,6 @@ object Store {
     fun setReciter(id: String) { reciterId = id; prefs.edit().putString("reciter", id).apply() }
     fun updateHijriOffset(v: Int) { hijriOffset = v; prefs.edit().putInt("hijri_offset", v).apply() }
     fun updateRamadanTheme(v: Boolean) { ramadanTheme = v; prefs.edit().putBoolean("ramadan_theme", v).apply() }
-    fun updateRamadanPreview(v: Boolean) { ramadanPreview = v; prefs.edit().putBoolean("ramadan_preview", v).apply() }
     fun updateRamadanNotifs(v: Boolean) { ramadanNotifs = v; prefs.edit().putBoolean("ramadan_notifs", v).apply() }
     fun updateKhatmaFinished(v: Int) { khatmaFinished = v; prefs.edit().putInt("khatma_finished", v).apply() }
     fun setKidsStart(v: Long, day: String) {
@@ -206,8 +202,6 @@ object Store {
         prefs.edit().putLong("kids_start", v).putString("kids_day", day).apply()
     }
     fun updateSadaqahDay(day: String) { sadaqahDay = day; prefs.edit().putString("sadaqah_day", day).apply() }
-    /** The Ramadan tab shows inside the season, or when the user turned the preview on. */
-    fun ramadanVisible(): Boolean = ramadanPreview || Ramadan.inSeason(java.time.LocalDate.now(cityZone()))
     /** The green/gold Ramadan palette, when the season is on and the user kept the theme. */
     fun ramadanPalette(): Boolean = ramadanTheme && Ramadan.inSeason(java.time.LocalDate.now(cityZone()))
     fun setRepeat(n: Int) { repeatTimes = n; prefs.edit().putInt("repeat_times", n).apply() }

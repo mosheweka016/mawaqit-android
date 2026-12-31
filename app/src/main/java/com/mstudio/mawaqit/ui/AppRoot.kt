@@ -78,10 +78,10 @@ fun AppRoot(startEntered: Boolean, googleReady: Boolean) {
     var routeMonth by rememberSaveable { mutableStateOf(0) }
     var routeYear by rememberSaveable { mutableStateOf(0) }
 
-    // The Ramadan tab only exists inside the season (or while the user keeps the preview on).
+    // The Ramadan tab stays in the bar all year; its content follows the date.
     val tabs = buildList {
         add(Tab("home", "الرئيسية", MqIcon.Home))
-        if (Store.ramadanVisible()) add(Tab("ramadan", "رمضان", MqIcon.Moon))
+        add(Tab("ramadan", "رمضان", MqIcon.Moon))
         add(Tab("quran", "القرآن", MqIcon.Book))
         add(Tab("adhkar", "الأذكار", MqIcon.Sparkle))
         add(Tab("profile", "الملف", MqIcon.Person))

@@ -293,14 +293,7 @@ fun SettingsScreen(
                     }
                     MqSwitch(Store.ramadanTheme) { Store.updateRamadanTheme(it) }
                 }
-                Sep()
-                Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text("معاينة قسم رمضان", style = MqType.body, color = c.textPri)
-                        Text("يظهر التاب بره رمضان عشان تشوفه", style = MqType.label, color = c.textTer)
-                    }
-                    MqSwitch(Store.ramadanPreview) { Store.updateRamadanPreview(it) }
-                }
+
             }
         }
         Spacer(Modifier.height(16.dp))

@@ -167,7 +167,7 @@ fun HomeScreen(onOpenQuran: () -> Unit, onOpenAdhkar: () -> Unit, onOpenRamadan:
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             QuickCard("القرآن", MqIcon.Book, Modifier.weight(1f), onOpenQuran)
             QuickCard("الأذكار", MqIcon.Sparkle, Modifier.weight(1f), onOpenAdhkar)
-            if (Store.ramadanVisible()) QuickCard("رمضان", MqIcon.Moon, Modifier.weight(1f), onOpenRamadan)
+            QuickCard("رمضان", MqIcon.Moon, Modifier.weight(1f), onOpenRamadan)
         }
         Spacer(Modifier.height(16.dp))
 
@@ -222,9 +222,7 @@ fun HomeScreen(onOpenQuran: () -> Unit, onOpenAdhkar: () -> Unit, onOpenRamadan:
                 Spacer(Modifier.height(6.dp))
                 com.mstudio.mawaqit.ui.ListRow(MqIcon.Book, "القرآن", subtitle = "114 سورة وتلاوة", onClick = { toolsOpen = false; onOpenQuran() })
                 com.mstudio.mawaqit.ui.ListRow(MqIcon.Sparkle, "الأذكار", subtitle = "صباح ومساء وبعد الصلاة والنوم", onClick = { toolsOpen = false; onOpenAdhkar() })
-                if (Store.ramadanVisible()) {
-                    com.mstudio.mawaqit.ui.ListRow(MqIcon.Moon, "رمضان", subtitle = "الإمساكية والورد والأذكار", onClick = { toolsOpen = false; onOpenRamadan() })
-                }
+                com.mstudio.mawaqit.ui.ListRow(MqIcon.Moon, "رمضان", subtitle = "الإمساكية والأهلة والأدعية", onClick = { toolsOpen = false; onOpenRamadan() })
                 com.mstudio.mawaqit.ui.ListRow(MqIcon.Person, "الملف الشخصي", subtitle = "إحصاءاتك على الجهاز", onClick = { toolsOpen = false; onOpenProfile() })
                 com.mstudio.mawaqit.ui.ListRow(MqIcon.Gear, "الإعدادات", subtitle = "الحساب والتنبيهات والوضع", onClick = { toolsOpen = false; onOpenSettings() })
                 Spacer(Modifier.height(8.dp))
