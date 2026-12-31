@@ -1,6 +1,8 @@
 package com.mstudio.mawaqit.data
 
 import android.content.Context
+import android.media.AudioAttributes
+import android.media.AudioManager
 import android.media.MediaPlayer
 import android.os.Handler
 import android.os.Looper
@@ -8,10 +10,14 @@ import android.util.Log
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.mstudio.mawaqit.notify.PlaybackService
 
 /**
  * One recitation engine for the whole app: verse-by-verse playback with a moving highlight,
  * repeat for memorising, sleep timer and automatic next surah.
+ *
+ * Playback holds audio focus and runs inside [PlaybackService] so it keeps going when the
+ * screen is off or the app is in the background.
  */
 object QuranPlayer {
     var reciterId by mutableStateOf("abdulbasit_murattal")
@@ -20,6 +26,8 @@ object QuranPlayer {
     var playing by mutableStateOf(false)
     var buffering by mutableStateOf(false)
     var error by mutableStateOf<String?>(null)
+    /** Explains a fallback (whole-surah file instead of verse-by-verse) under the player. */
+    var notice by mutableStateOf<String?>(null)
     /** 1 = once, 2..10 = that many times, 0 = endless. */
     var repeatTimes by mutableStateOf(1)
     var autoNext by mutableStateOf(true)
@@ -35,6 +43,14 @@ object QuranPlayer {
     private val handler = Handler(Looper.getMainLooper())
     private var repeatsDone = 0
     private var sleepRunnable: Runnable? = null
+    private var focusHeld = false
+    private var resumeOnFocusGain = false
+    private var focusRequest: android.media.AudioFocusRequest? = null
+
+    private val audioAttributes: AudioAttributes = AudioAttributes.Builder()
+        .setUsage(AudioAttributes.USAGE_MEDIA)
+        .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+        .build()
 
     fun init(context: Context) {
         if (ctx == null) ctx = context.applicationContext
@@ -55,6 +71,12 @@ object QuranPlayer {
     fun setRepeat(times: Int) {
         repeatTimes = times
         Store.setRepeat(times)
+        repeatsDone = 0
+    }
+
+    /** Repeat for this run only; the saved setting is left alone. */
+    fun setRepeatEphemeral(times: Int) {
+        repeatTimes = times
         repeatsDone = 0
     }
 
@@ -90,13 +112,19 @@ object QuranPlayer {
         ayah = a
         repeatsDone = 0
         error = null
+        notice = null
         if (segmentEnd < a) clearSegment()
-        if (Audio.isDownloaded(c, reciterId, s)) {
-            offline = true
-            playSurahFile(s)
-        } else if (reciter.tracksAyah) {
+        PlaybackService.start(c)
+        val downloaded = Audio.isDownloaded(c, reciterId, s)
+        val online = Audio.hasNetwork(c)
+        if (reciter.tracksAyah && (online || !downloaded)) {
+            // Verse by verse is what makes the highlight, repeat and the segment work.
             offline = false
             playAyah(s, a)
+        } else if (downloaded) {
+            offline = true
+            if (reciter.tracksAyah && a > 1) notice = "الملف المحفوظ سورة كاملة، فالتشغيل هيبدأ من أول السورة."
+            playSurahFile(s)
         } else {
             offline = false
             playSurahFile(s)
@@ -108,6 +136,10 @@ object QuranPlayer {
      * [surahNumber] (or the surah already loaded), so the first tap always does something.
      */
     fun toggle(surahNumber: Int = 0, fromAyah: Int = 1) {
+        if (surahNumber > 0 && surahNumber != surah) {
+            play(surahNumber, if (fromAyah > 0) fromAyah else 1)
+            return
+        }
         val p = player
         if (p == null || surah <= 0) {
             val target = if (surahNumber > 0) surahNumber else surah
@@ -121,16 +153,36 @@ object QuranPlayer {
         if (playing) pause() else resume()
     }
 
+    /** Used by the playback notification. */
+    fun resumeOrPlay() {
+        if (player != null && surah > 0) {
+            if (!playing) resume()
+        } else if (surah > 0) {
+            play(surah, if (ayah > 0) ayah else 1)
+        }
+    }
+
     fun pause() {
         val p = player ?: return
         runCatching { if (p.isPlaying) p.pause() }
         playing = false
+        PlaybackService.update(ctx)
     }
 
     fun resume() {
         val p = player ?: return
-        runCatching { p.start() }
+        if (!requestFocus()) {
+            error = "مش عارفين ناخد صوت الجهاز دلوقتي. جرّب تاني."
+            return
+        }
+        val ok = runCatching { p.start() }.isSuccess
+        if (!ok) {
+            error = "مش عارفين نكمل التشغيل. جرّب تشغّل السورة من الأول."
+            playing = false
+            return
+        }
         playing = true
+        PlaybackService.start(ctx)
     }
 
     fun stop() {
@@ -138,6 +190,8 @@ object QuranPlayer {
         surah = 0
         ayah = 0
         mode = "idle"
+        abandonFocus()
+        PlaybackService.stop(ctx)
     }
 
     fun nextAyah() {
@@ -163,9 +217,19 @@ object QuranPlayer {
         playing = false
         buffering = false
         if (p != null) {
+            runCatching { p.setOnCompletionListener(null) }
+            runCatching { p.setOnErrorListener(null) }
             runCatching { p.stop() }
             runCatching { p.release() }
         }
+    }
+
+    private fun endPlayback() {
+        playing = false
+        buffering = false
+        mode = "idle"
+        abandonFocus()
+        PlaybackService.stop(ctx)
     }
 
     private fun playAyah(s: Int, a: Int) {
@@ -177,6 +241,7 @@ object QuranPlayer {
         mode = "ayah"
         ayah = a
         Log.w("QuranPlayer", "ayah $s:$a -> $url")
+        PlaybackService.update(ctx)
         start(url, { onAyahDone(s, a) }) { playSurahFile(s) }
     }
 
@@ -191,7 +256,12 @@ object QuranPlayer {
         }
         val url = Reciters.surahUrl(reciter, s)
         if (url == null) {
-            error = "مفيش تلاوة متاحة للقارئ ده."
+            val list = reciter.surahList
+            error = if (list != null && list.isNotEmpty())
+                "القارئ ده مش سجّل السورة دي (عنده ${list.size} سورة). اختار سورة تانية أو قارئ تاني."
+            else
+                "مفيش تلاوة متاحة للقارئ ده."
+            endPlayback()
             return
         }
         Log.w("QuranPlayer", "surah $s -> $url")
@@ -199,14 +269,26 @@ object QuranPlayer {
     }
 
     private fun start(source: String, onDone: () -> Unit, onFail: (() -> Unit)? = null) {
+        // Every new ayah builds a new MediaPlayer, so the previous one has to be released here.
+        val old = player
+        player = null
+        if (old != null) {
+            runCatching { old.setOnCompletionListener(null) }
+            runCatching { old.setOnErrorListener(null) }
+            // Released on the next loop turn: start() can be called from that player's own callback.
+            handler.post { runCatching { old.release() } }
+        }
         val p = MediaPlayer()
         player = p
         buffering = true
         playing = false
+        runCatching { p.setAudioAttributes(audioAttributes) }
         p.setOnPreparedListener {
             buffering = false
             runCatching { it.start() }
             playing = true
+            requestFocus()
+            PlaybackService.start(ctx)
         }
         p.setOnCompletionListener {
             playing = false
@@ -224,6 +306,7 @@ object QuranPlayer {
                     onFail()
                 } else {
                     error = if (offline) "الملف المحفوظ فيه مشكلة. نزّله تاني." else "مش عارفين نشغّل التلاوة. اتأكد من النت وجرّب تاني."
+                    endPlayback()
                 }
             }
             true
@@ -237,7 +320,10 @@ object QuranPlayer {
             player = null
             buffering = false
             playing = false
-            if (onFail != null) onFail() else error = "مش عارفين نشغّل التلاوة."
+            if (onFail != null) onFail() else {
+                error = "مش عارفين نشغّل التلاوة."
+                endPlayback()
+            }
         }
     }
 
@@ -262,17 +348,13 @@ object QuranPlayer {
         if (autoNext && s < 114) {
             play(s + 1, 1)
         } else {
-            playing = false
-            mode = "idle"
+            endPlayback()
         }
     }
 
     private fun onSurahDone(s: Int) {
         if (autoNext && s < 114) play(s + 1, 1)
-        else {
-            playing = false
-            mode = "idle"
-        }
+        else endPlayback()
     }
 
     fun setSleep(minutes: Int) {
@@ -307,5 +389,60 @@ object QuranPlayer {
         val m = sec / 60
         val s = sec % 60
         return if (m > 0) "$m د $s ث" else "$s ث"
+    }
+
+    // --- audio focus -------------------------------------------------------
+
+    private fun requestFocus(): Boolean {
+        val am = ctx?.getSystemService(AudioManager::class.java) ?: return true
+        if (focusHeld) return true
+        val listener = AudioManager.OnAudioFocusChangeListener { change -> handler.post { onFocusChange(change) } }
+        val req = android.media.AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
+            .setAudioAttributes(audioAttributes)
+            .setWillPauseWhenDucked(false)
+            .setOnAudioFocusChangeListener(listener, handler)
+            .build()
+        focusRequest = req
+        val granted = try {
+            am.requestAudioFocus(req) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
+        } catch (t: Throwable) {
+            false
+        }
+        focusHeld = granted
+        return granted
+    }
+
+    private fun onFocusChange(change: Int) {
+        when (change) {
+            AudioManager.AUDIOFOCUS_LOSS -> {
+                resumeOnFocusGain = false
+                if (playing) pause()
+            }
+            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> {
+                if (playing) {
+                    resumeOnFocusGain = true
+                    pause()
+                }
+            }
+            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> runCatching { player?.setVolume(0.2f, 0.2f) }
+            AudioManager.AUDIOFOCUS_GAIN -> {
+                runCatching { player?.setVolume(1f, 1f) }
+                if (resumeOnFocusGain) {
+                    resumeOnFocusGain = false
+                    resume()
+                }
+            }
+        }
+    }
+
+    private fun abandonFocus() {
+        val req = focusRequest ?: return
+        focusRequest = null
+        if (!focusHeld) return
+        focusHeld = false
+        try {
+            ctx?.getSystemService(AudioManager::class.java)?.abandonAudioFocusRequest(req)
+        } catch (t: Throwable) {
+        }
     }
 }

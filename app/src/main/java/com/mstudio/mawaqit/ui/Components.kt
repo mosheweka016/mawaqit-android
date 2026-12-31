@@ -318,5 +318,15 @@ fun TopBar(title: String? = null, onBack: (() -> Unit)? = null, actions: @Compos
             Text(title, style = MqType.screenTitle, color = c.textPri, modifier = Modifier.weight(1f), textAlign = TextAlign.Start)
         } else Spacer(Modifier.weight(1f))
         actions()
+        if (onBack != null) {
+            Spacer(Modifier.width(8.dp))
+            Box(
+                Modifier.size(40.dp).clip(RoundedCornerShape(14.dp)).background(c.surface)
+                    .border(1.dp, c.border, RoundedCornerShape(14.dp)).clickable { onBack() },
+                contentAlignment = Alignment.Center
+            ) {
+                MqIc(MqIcon.Back, 18.dp, c.textPri)
+            }
+        }
     }
 }

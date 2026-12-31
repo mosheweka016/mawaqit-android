@@ -11,8 +11,8 @@ android {
         applicationId = "com.mstudio.mawaqit"
         minSdk = 26
         targetSdk = 34
-        versionCode = 15
-        versionName = "1.8.1"
+        versionCode = 16
+        versionName = "1.9.0"
         resourceConfigurations += listOf("ar")
     }
 

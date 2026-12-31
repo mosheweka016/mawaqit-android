@@ -67,11 +67,7 @@ fun HijriCalendarScreen(onBack: () -> Unit) {
     val events = remember(month) { Hijri.eventsInMonth(month) }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = MqDims.margin)) {
-        TopBar(title = "التقويم الهجري") {
-            Box(Modifier.size(40.dp).clip(RoundedCornerShape(14.dp)).background(c.surface).border(1.dp, c.border, RoundedCornerShape(14.dp)).clickable { onBack() }, contentAlignment = Alignment.Center) {
-                MqIc(MqIcon.Back, 18.dp, c.textPri)
-            }
-        }
+        TopBar(title = "التقويم الهجري", onBack = onBack)
 
         MqCard(Modifier.fillMaxWidth()) {
             Column(Modifier.fillMaxWidth()) {

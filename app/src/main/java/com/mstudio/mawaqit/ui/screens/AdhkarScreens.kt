@@ -68,9 +68,6 @@ fun AdhkarScreen(onOpenCategory: (String) -> Unit) {
     Column(Modifier.fillMaxWidth().padding(horizontal = MqDims.margin)) {
         TopBar(title = "الأذكار") {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Box(Modifier.size(40.dp).clip(RoundedCornerShape(14.dp)).background(c.surface).border(1.dp, c.border, RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) {
-                    MqIc(MqIcon.Bookmark, 18.dp, c.textSec)
-                }
                 Box(Modifier.size(40.dp).clip(RoundedCornerShape(14.dp)).background(c.surface).border(1.dp, if (showSearch) c.gold.copy(alpha = 0.5f) else c.border, RoundedCornerShape(14.dp)).clickable { showSearch = !showSearch }, contentAlignment = Alignment.Center) {
                     MqIc(MqIcon.Search, 18.dp, if (showSearch) c.gold else c.textSec)
                 }
@@ -131,7 +128,7 @@ fun AdhkarScreen(onOpenCategory: (String) -> Unit) {
             ProgressBar(done.toFloat() / current.count.toFloat())
         }
         Spacer(Modifier.height(18.dp))
-        SectionLabel("التصنيفات", "عرض الكل")
+        SectionLabel("التصنيفات")
         Spacer(Modifier.height(10.dp))
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Adhkar.all.chunked(2).forEach { row ->
@@ -159,12 +156,13 @@ fun AdhkarScreen(onOpenCategory: (String) -> Unit) {
         Spacer(Modifier.height(18.dp))
         SectionLabel("المفضلة")
         Spacer(Modifier.height(10.dp))
-        MqCard(Modifier.fillMaxWidth(), pad = 0.dp, onClick = { onOpenCategory("prayer") }) {
+        MqCard(Modifier.fillMaxWidth(), pad = 0.dp, onClick = {
+            val firstFav = allItems.firstOrNull { favs.contains(it.second.id) }
+            if (firstFav != null) onOpenCategory(firstFav.first.id)
+        }) {
             Column {
                 if (favs.isEmpty()) {
-                    FavRow("آية الكرسي", "تُقرأ مرة واحدة بعد كل صلاة")
-                    Box(Modifier.fillMaxWidth().height(1.dp).background(c.border))
-                    FavRow("سيد الاستغفار", "الصباح والمساء")
+                    FavRow("مفيش أذكار في المفضلة", "دوس على علامة الحفظ في أي ذكر")
                 } else {
                     val favItems = allItems.filter { favs.contains(it.second.id) }.take(4)
                     favItems.forEachIndexed { i, pair ->
@@ -228,11 +226,7 @@ fun AdhkarReaderScreen(categoryId: String, onBack: () -> Unit) {
     val today = remember { LocalDate.now().toString() }
     var tick by remember { mutableStateOf(0) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = MqDims.margin)) {
-        TopBar(title = cat.title) {
-            Box(Modifier.size(40.dp).clip(RoundedCornerShape(14.dp)).background(c.surface).border(1.dp, c.border, RoundedCornerShape(14.dp)).clickable { onBack() }, contentAlignment = Alignment.Center) {
-                MqIc(MqIcon.Back, 18.dp, c.textPri)
-            }
-        }
+        TopBar(title = cat.title, onBack = onBack)
         val done = remember(tick) { Store.db.dhikrDoneToday(cat.id, today) }
         ProgressBar(done.toFloat() / cat.count.toFloat())
         Spacer(Modifier.height(12.dp))

@@ -150,13 +150,29 @@ class Db(context: Context) : SQLiteOpenHelper(context, "mawaqit.db", null, 5) {
         var added = 0
         for (p in pages.distinct()) {
             try {
-                writableDatabase.execSQL("INSERT OR IGNORE INTO read_pages (day, page) VALUES (?, ?)", arrayOf(day, p))
-                added++
+                val cv = ContentValues().apply {
+                    put("day", day)
+                    put("page", p)
+                }
+                // -1 means the page was already counted today, so it is not counted twice.
+                if (writableDatabase.insertWithOnConflict("read_pages", null, cv, SQLiteDatabase.CONFLICT_IGNORE) != -1L) added++
             } catch (t: Throwable) {
             }
         }
         if (added > 0) bumpActivity(day, pages = added)
         return added
+    }
+
+    fun readingProgress(surah: Int): Int? =
+        readableDatabase.rawQuery("SELECT ayah FROM reading_progress WHERE surah = ?", arrayOf(surah.toString())).use { c ->
+            if (c.moveToFirst()) c.getInt(0) else null
+        }
+
+    fun clearTable(table: String) {
+        try {
+            writableDatabase.execSQL("DELETE FROM $table")
+        } catch (t: Throwable) {
+        }
     }
 
     fun pagesReadThisMonth(prefix: String): Int {
@@ -331,7 +347,10 @@ class Db(context: Context) : SQLiteOpenHelper(context, "mawaqit.db", null, 5) {
 
     fun clearAll() {
         val db = writableDatabase
-        for (t in listOf("adhkar_progress", "bookmarks", "reading_progress", "prayer_log", "daily_cache", "activity", "read_pages", "adhkar_fav")) {
+        for (t in listOf(
+            "adhkar_progress", "bookmarks", "reading_progress", "prayer_log", "daily_cache",
+            "activity", "read_pages", "adhkar_fav", "quran_fav", "playlists", "playlist_items", "tafsir"
+        )) {
             db.execSQL("DELETE FROM $t")
         }
     }

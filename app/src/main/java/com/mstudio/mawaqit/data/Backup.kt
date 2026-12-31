@@ -11,7 +11,10 @@ object Backup {
         "bookmarks" to listOf("surah", "ayah", "note", "created_at"),
         "reading_progress" to listOf("surah", "ayah", "updated_at"),
         "activity" to listOf("day", "pages", "adhkar"),
-        "read_pages" to listOf("day", "page")
+        "read_pages" to listOf("day", "page"),
+        "quran_fav" to listOf("surah", "ayah", "created_at"),
+        "playlists" to listOf("id", "name", "created_at"),
+        "playlist_items" to listOf("playlist_id", "surah", "ayah", "position")
     )
 
     fun snapshot(): String {
@@ -28,6 +31,10 @@ object Backup {
         settings.put("notifications", Store.notifications)
         settings.put("pre_adhan", Store.preAdhanMinutes)
         settings.put("name", Store.userName)
+        settings.put("reciter", Store.reciterId)
+        settings.put("repeat_times", Store.repeatTimes)
+        settings.put("auto_next", Store.autoNext)
+        settings.put("inline_tafsir", Store.inlineTafsir)
         root.put("settings", settings)
         val stats = JSONObject()
         stats.put("pages_this_month", s.pages)
@@ -60,6 +67,8 @@ object Backup {
                     val cols = entry.value
                     val t = data.optJSONObject(name) ?: return@forEach
                     val rows = t.optJSONArray("rows") ?: return@forEach
+                    // These two carry their own ids, so a second restore would duplicate them.
+                    if (name == "playlists" || name == "playlist_items") Store.db.clearTable(name)
                     for (i in 0 until rows.length()) {
                         val row = rows.optJSONArray(i) ?: continue
                         val values = ArrayList<String>()
@@ -75,13 +84,22 @@ object Backup {
             val settings = root.optJSONObject("settings")
             if (settings != null) {
                 val city = settings.optString("city", "")
-                if (city.isNotEmpty()) Store.useCity(Cities.byLabel(city))
+                if (city.isNotEmpty()) {
+                    // A GPS label ("موقعي الحالي") is not in the city list: keep the current location.
+                    val match = Cities.all.firstOrNull { it.label == city || it.name == city }
+                    if (match != null) Store.useCity(match)
+                }
                 CalcMethod.values().firstOrNull { it.id == settings.optString("method") }?.let { Store.useMethod(it) }
                 AsrMethod.values().firstOrNull { it.id == settings.optString("asr") }?.let { Store.useAsr(it) }
                 val theme = settings.optString("theme", "")
                 if (theme.isNotEmpty()) Store.applyTheme(theme)
                 if (settings.has("notifications")) Store.updateNotifications(settings.optBoolean("notifications"))
                 if (settings.has("pre_adhan")) Store.updatePreAdhan(settings.optInt("pre_adhan", 10))
+                val reciter = settings.optString("reciter", "")
+                if (reciter.isNotEmpty() && Reciters.egypt.any { it.id == reciter }) Store.setReciter(reciter)
+                if (settings.has("repeat_times")) Store.setRepeat(settings.optInt("repeat_times", 1))
+                if (settings.has("auto_next")) Store.updateAutoNext(settings.optBoolean("auto_next", true))
+                if (settings.has("inline_tafsir")) Store.updateInlineTafsir(settings.optBoolean("inline_tafsir", true))
             }
             count
         } catch (t: Throwable) {

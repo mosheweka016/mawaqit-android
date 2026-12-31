@@ -72,6 +72,22 @@ fun SettingsScreen(
     var showSound by remember { mutableStateOf(false) }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     val appCtx = androidx.compose.ui.platform.LocalContext.current
+    val appVersion = remember {
+        try {
+            appCtx.packageManager.getPackageInfo(appCtx.packageName, 0).versionName ?: "?"
+        } catch (t: Throwable) {
+            "?"
+        }
+    }
+    var soundPreview by remember { mutableStateOf<android.media.MediaPlayer?>(null) }
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        onDispose {
+            try {
+                soundPreview?.release()
+            } catch (t: Throwable) {
+            }
+        }
+    }
     var locating by remember { mutableStateOf(false) }
     var locationMsg by remember { mutableStateOf<String?>(null) }
     val locationPermission = androidx.activity.compose.rememberLauncherForActivityResult(
@@ -130,11 +146,7 @@ fun SettingsScreen(
     var notif by remember { mutableStateOf(Store.notifications) }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = MqDims.margin)) {
-        TopBar(title = "الإعدادات") {
-            Box(Modifier.size(40.dp).clip(RoundedCornerShape(14.dp)).background(c.surface).border(1.dp, c.border, RoundedCornerShape(14.dp)).clickable { onBack() }, contentAlignment = Alignment.Center) {
-                MqIc(MqIcon.Back, 18.dp, c.textPri)
-            }
-        }
+        TopBar(title = "الإعدادات", onBack = onBack)
         Text("الصلاة", style = MqType.label, color = c.textTer, modifier = Modifier.padding(bottom = 6.dp))
         MqCard(Modifier.fillMaxWidth(), pad = 0.dp) {
             Column {
@@ -213,7 +225,7 @@ fun SettingsScreen(
                 if (email == null) {
                     ListRow(MqIcon.Google, "ربط حساب جوجل", subtitle = if (accountBusy) "بنجهز حسابك…" else "يرفع بياناتك مرة واحدة ويحفظ نسخة في حسابك", onClick = { if (!accountBusy) onLinkGoogle() })
                 } else {
-                    ListRow(MqIcon.Google, "حساب جوجل", value = email, subtitle = if (accountBusy) "بنجهز حسابك…" else "متزامن مع Drive", onClick = {})
+                    ListRow(MqIcon.Google, "حساب جوجل", value = email, subtitle = if (accountBusy) "بنجهز حسابك…" else "متزامن مع Drive")
                     Sep()
                     ListRow(MqIcon.Cloud, "استرجاع من حساب جوجل", subtitle = "ينزّل النسخة اللي في حسابك", onClick = { if (!accountBusy) onRestoreDrive() })
                     Sep()
@@ -232,7 +244,7 @@ fun SettingsScreen(
         Spacer(Modifier.height(16.dp))
         MqCard(Modifier.fillMaxWidth(), pad = 0.dp) {
             Column {
-                ListRow(MqIcon.Alert, "حول التطبيق", value = "1.6.0", onClick = { showAbout = true })
+                ListRow(MqIcon.Alert, "حول التطبيق", value = appVersion, onClick = { showAbout = true })
                 Sep()
                 ListRow(
                     MqIcon.Refresh,
@@ -303,7 +315,7 @@ fun SettingsScreen(
             confirmButton = {
                 Text("تمام", style = MqType.button, color = c.gold, modifier = Modifier.clickable { showAbout = false })
             },
-            title = { Text("مواقيت 1.0.0", style = MqType.cardTitle, color = c.textPri) },
+            title = { Text("مواقيت $appVersion", style = MqType.cardTitle, color = c.textPri) },
             text = {
                 Column {
                     Text("مواقيت الصلاة والقبلة والأذكار والقرآن. كل البيانات محفوظة على جهازك، مفيش حساب ومفيش سيرفر.", style = MqType.helper, color = c.textSec)
@@ -326,8 +338,13 @@ fun SettingsScreen(
                     "harak" -> com.mstudio.mawaqit.R.raw.muezzin_harak
                     else -> com.mstudio.mawaqit.R.raw.adhan
                 }
+                soundPreview?.let { runCatching { it.release() } }
                 val p = android.media.MediaPlayer.create(ctx, res)
-                p.setOnCompletionListener { it.release() }
+                soundPreview = p
+                p.setOnCompletionListener {
+                    runCatching { it.release() }
+                    soundPreview = null
+                }
                 p.start()
             } catch (t: Throwable) {
             }

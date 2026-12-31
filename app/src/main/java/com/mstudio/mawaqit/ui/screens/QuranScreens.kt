@@ -265,6 +265,21 @@ fun QuranReaderScreen(
         surah = s
         loading = false
         downloaded = withContext(Dispatchers.IO) { Audio.isDownloaded(context, Store.reciterId, surahNumber) }
+        if (s != null && s.pages.isNotEmpty()) {
+            val today = java.time.LocalDate.now().toString()
+            withContext(Dispatchers.IO) { runCatching { Store.db.markPages(today, s.pages) } }
+        }
+    }
+
+    // Coming back to a surah lands where the reader stopped last time.
+    LaunchedEffect(loading, surah?.number) {
+        val s = surah
+        if (!loading && s != null && startAyah <= 1) {
+            val saved = withContext(Dispatchers.IO) { runCatching { Store.db.readingProgress(s.number) }.getOrNull() }
+            if (saved != null && saved > 1 && saved <= s.ayahs.size) {
+                runCatching { listState.scrollToItem(saved - 1) }
+            }
+        }
     }
 
     LaunchedEffect(tafsirAyah) {
@@ -279,6 +294,8 @@ fun QuranReaderScreen(
     LaunchedEffect(QuranPlayer.surah, QuranPlayer.ayah) {
         if (QuranPlayer.surah == surahNumber && QuranPlayer.ayah > 1) {
             runCatching { listState.animateScrollToItem(QuranPlayer.ayah - 1) }
+            val at = QuranPlayer.ayah
+            withContext(Dispatchers.IO) { runCatching { Store.db.setReadingProgress(surahNumber, at) } }
         }
     }
 
@@ -287,7 +304,7 @@ fun QuranReaderScreen(
     }
 
     Column(Modifier.fillMaxSize().padding(horizontal = MqDims.margin)) {
-        TopBar(title = surah?.name ?: "القرآن") {
+        TopBar(title = surah?.name ?: "القرآن", onBack = onBack) {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Box(Modifier.size(38.dp).clip(RoundedCornerShape(13.dp)).background(if (QuranPlayer.playing) c.gold.copy(alpha = 0.18f) else c.surface).border(1.dp, if (QuranPlayer.playing) c.gold.copy(alpha = 0.6f) else c.border, RoundedCornerShape(13.dp)).clickable {
                     QuranPlayer.init(context)
@@ -319,9 +336,6 @@ fun QuranReaderScreen(
                 }
                 Box(Modifier.size(38.dp).clip(RoundedCornerShape(13.dp)).background(c.surface).border(1.dp, c.border, RoundedCornerShape(13.dp)).clickable { fontScale = (fontScale + 0.1f).coerceAtMost(1.5f) }, contentAlignment = Alignment.Center) {
                     MqIc(MqIcon.Plus, 17.dp, c.textSec)
-                }
-                Box(Modifier.size(38.dp).clip(RoundedCornerShape(13.dp)).background(c.surface).border(1.dp, c.border, RoundedCornerShape(13.dp)).clickable { onBack() }, contentAlignment = Alignment.Center) {
-                    MqIc(MqIcon.Back, 17.dp, c.textPri)
                 }
             }
         }
@@ -413,7 +427,12 @@ fun QuranReaderScreen(
             ayah = sheetAyah,
             onDismiss = { sheetAyah = 0 },
             onPlay = { QuranPlayer.play(surah!!.number, sheetAyah); sheetAyah = 0 },
-            onRepeatOne = { QuranPlayer.setRepeat(3); QuranPlayer.play(surah!!.number, sheetAyah); sheetAyah = 0 },
+            onRepeatOne = {
+                QuranPlayer.setRepeatEphemeral(3)
+                QuranPlayer.play(surah!!.number, sheetAyah)
+                toast = "هيكرر الآية ٣ مرات (من غير ما يتغير إعداد التكرار المحفوظ)."
+                sheetAyah = 0
+            },
             onSegmentStart = { QuranPlayer.setSegment(sheetAyah, sheetAyah); toast = "المقطع هيبدأ من الآية ${arabicNumeral(sheetAyah)}"; sheetAyah = 0 },
             onSegmentEnd = {
                 val start = if (QuranPlayer.segmentStart > 0) QuranPlayer.segmentStart else sheetAyah
@@ -424,6 +443,11 @@ fun QuranReaderScreen(
             },
             onTafsir = { tafsirAyah = sheetAyah; sheetAyah = 0 },
             onFav = { Store.db.toggleQuranFav(surah!!.number, sheetAyah); favVersion += 1; toast = "اتحدّثت المفضلة."; sheetAyah = 0 },
+            onBookmark = {
+                val added = Store.db.toggleBookmark(surah!!.number, sheetAyah)
+                toast = if (added) "اتحفظت في المحفوظات." else "اتشالت من المحفوظات."
+                sheetAyah = 0
+            },
             onPlaylist = { showPlaylists = true }
         )
     }
@@ -452,7 +476,9 @@ fun QuranReaderScreen(
     if (showSleep) {
         val options = listOf("مقفول", "٥ دقايق", "١٠ دقايق", "١٥ دقيقة", "٣٠ دقيقة", "٦٠ دقيقة")
         val values = listOf(0, 5, 10, 15, 30, 60)
-        com.mstudio.mawaqit.ui.ChoiceSheet("مؤقت النوم", options, 0, { showSleep = false }) { i ->
+        val running = QuranPlayer.sleepLeftSec
+        val sleepSel = if (running <= 0) 0 else values.indexOfFirst { it > 0 && running <= it * 60 }.coerceAtLeast(0)
+        com.mstudio.mawaqit.ui.ChoiceSheet("مؤقت النوم", options, sleepSel, { showSleep = false }) { i ->
             QuranPlayer.setSleep(values[i])
             showSleep = false
             toast = if (values[i] == 0) "المؤقت اتقفل." else "هيقفل التشغيل بعد ${values[i]} دقيقة."
@@ -523,9 +549,12 @@ private fun PlayerPanel(
                     0 -> "تكرار: ∞"
                     else -> "تكرار: ${arabicNumeral(QuranPlayer.repeatTimes)}×"
                 },
-                active = QuranPlayer.repeatTimes != 1,
+                active = QuranPlayer.repeatTimes != 1 && QuranPlayer.mode != "surah",
                 modifier = Modifier.weight(1f)
-            ) { onShowRepeat() }
+            ) {
+                if (QuranPlayer.mode == "surah") toast("التكرار شغال مع التتبع آية بآية. ده ملف سورة كاملة.")
+                else onShowRepeat()
+            }
             SmallChip(
                 text = if (QuranPlayer.sleepLeftSec > 0) "النوم: ${QuranPlayer.sleepLabel()}" else "مؤقت النوم",
                 active = QuranPlayer.sleepLeftSec > 0,
@@ -536,6 +565,10 @@ private fun PlayerPanel(
                 active = QuranPlayer.autoNext,
                 modifier = Modifier.weight(1f)
             ) { QuranPlayer.updateAutoNext(!QuranPlayer.autoNext) }
+        }
+        if (QuranPlayer.mode == "surah" && QuranPlayer.segmentStart > 0) {
+            Spacer(Modifier.height(6.dp))
+            Text("المقطع شغال مع التتبع آية بآية بس.", style = MqType.label, color = c.textTer)
         }
         if (QuranPlayer.segmentStart > 0) {
             Spacer(Modifier.height(6.dp))
@@ -550,6 +583,10 @@ private fun PlayerPanel(
         if (QuranPlayer.error != null) {
             Spacer(Modifier.height(6.dp))
             Text(QuranPlayer.error!!, style = MqType.label, color = c.red)
+        }
+        if (QuranPlayer.notice != null) {
+            Spacer(Modifier.height(6.dp))
+            Text(QuranPlayer.notice!!, style = MqType.label, color = c.textTer)
         }
         if (QuranPlayer.offline) {
             Spacer(Modifier.height(6.dp))
@@ -583,7 +620,8 @@ private fun AyahSheet(
     onSegmentEnd: () -> Unit,
     onTafsir: () -> Unit,
     onFav: () -> Unit,
-    onPlaylist: () -> Unit
+    onPlaylist: () -> Unit,
+    onBookmark: () -> Unit
 ) {
     val c = LocalMqColors.current
     SheetScrim(onDismiss = onDismiss) {
@@ -602,6 +640,7 @@ private fun AyahSheet(
             SheetAction("اقفل المقطع عند الآية دي", MqIcon.Check, onSegmentEnd)
             SheetAction("التفسير الميسر", MqIcon.Book, onTafsir)
             SheetAction("المفضلة", MqIcon.Bookmark, onFav)
+            SheetAction("حفظ في المحفوظات", MqIcon.Bookmark, onBookmark)
             SheetAction("أضف لقائمة تشغيل", MqIcon.Sparkle, onPlaylist)
             Spacer(Modifier.height(6.dp))
         }

@@ -301,7 +301,13 @@ fun FavoritesScreen(onBack: () -> Unit, onOpen: (Int, Int) -> Unit) {
                     val first = items.firstOrNull()
                     if (first != null) {
                         QuranPlayer.init(context)
-                        QuranPlayer.setSegment(first.second, items.last().second)
+                        // A segment only makes sense inside one surah; across surahs it would jump
+                        // back to a wrong ayah, so it is cleared instead.
+                        if (items.all { it.first == first.first }) {
+                            QuranPlayer.setSegment(first.second, items.last().second)
+                        } else {
+                            QuranPlayer.clearSegment()
+                        }
                         QuranPlayer.play(first.first, first.second)
                     }
                 }, modifier = Modifier.fillMaxWidth(), icon = MqIcon.Play)

@@ -18,6 +18,12 @@ class MawaqitApp : Application() {
         super.attachBaseContext(base)
         CrashGuard.install(this)
     }
+
+    override fun onCreate() {
+        super.onCreate()
+        // A report from the last crash may never have gone out; try again from a safe thread.
+        CrashGuard.flushPending(this)
+    }
 }
 
 object CrashGuard {
@@ -45,7 +51,14 @@ object CrashGuard {
                 }
                 File(app.filesDir, FILE).writeText(report)
                 Log.e(TAG, report)
-                sendReport(report)
+                // Never do network work on the crashing thread: a main-thread crash would throw
+                // NetworkOnMainThreadException here and the report would be lost.
+                val sender = Thread { if (sendReport(report)) runCatching { File(app.filesDir, FILE).delete() } }
+                sender.start()
+                try {
+                    sender.join(2500)
+                } catch (_: Throwable) {
+                }
                 val i = Intent(app, CrashActivity::class.java)
                 i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK or Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS)
                 app.startActivity(i)
@@ -61,9 +74,9 @@ object CrashGuard {
         }
     }
 
-    /** Best-effort: a few seconds at most, and any failure is ignored. */
-    private fun sendReport(report: String) {
-        if (WEB3FORMS_KEY.isBlank()) return
+    /** Best-effort: a few seconds at most, and any failure is ignored. Returns true when it was accepted. */
+    private fun sendReport(report: String): Boolean {
+        if (WEB3FORMS_KEY.isBlank()) return false
         try {
             val conn = java.net.URL("https://api.web3forms.com/submit").openConnection() as java.net.HttpURLConnection
             conn.requestMethod = "POST"
@@ -78,8 +91,21 @@ object CrashGuard {
                 .put("from_name", "Mawaqit app")
                 .put("message", report.take(6000))
             java.io.OutputStreamWriter(conn.outputStream, "UTF-8").use { it.write(payload.toString()) }
-            conn.responseCode
+            val code = conn.responseCode
             conn.disconnect()
+            return code in 200..299
+        } catch (t: Throwable) {
+            return false
+        }
+    }
+
+    /** Sends a report left over from a crash that happened before it could reach the network. */
+    fun flushPending(app: Application) {
+        try {
+            val f = File(app.filesDir, FILE)
+            if (!f.exists()) return
+            val text = runCatching { f.readText() }.getOrNull() ?: return
+            Thread { if (sendReport(text)) runCatching { f.delete() } }.start()
         } catch (t: Throwable) {
         }
     }

@@ -56,11 +56,7 @@ fun BookmarksScreen(onBack: () -> Unit, onOpen: (Int, Int) -> Unit) {
     var noteText by remember { mutableStateOf("") }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = MqDims.margin)) {
-        TopBar(title = "المحفوظات") {
-            Box(Modifier.size(40.dp).clip(RoundedCornerShape(14.dp)).background(c.surface).border(1.dp, c.border, RoundedCornerShape(14.dp)).clickable { onBack() }, contentAlignment = Alignment.Center) {
-                MqIc(MqIcon.Back, 18.dp, c.textPri)
-            }
-        }
+        TopBar(title = "المحفوظات", onBack = onBack)
         if (items.isEmpty()) {
             Column(Modifier.fillMaxWidth().padding(top = 60.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 MqIc(MqIcon.Bookmark, 40.dp, c.textTertiaryOr())

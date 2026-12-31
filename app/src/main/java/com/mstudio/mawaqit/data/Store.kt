@@ -200,12 +200,25 @@ object Store {
     fun setName(v: String) { userName = v; prefs.edit().putString("name", v).apply() }
     fun markEntered() { prefs.edit().putBoolean("entered", true).apply() }
 
-    fun todaySet(date: LocalDate = LocalDate.now()): PrayerSet =
-        PrayerTimes.compute(date.year, date.monthValue, date.dayOfMonth, lat, lng, cityTz(), method, asr, highLat)
+    fun todaySet(date: LocalDate = LocalDate.now(cityZone())): PrayerSet =
+        PrayerTimes.compute(date.year, date.monthValue, date.dayOfMonth, lat, lng, tzHoursFor(date), method, asr, highLat)
 
-    fun cityTz(): Double = Cities.all.firstOrNull { it.label == cityLabel }?.tz ?: 2.0
+    /** The zone the times are computed in: the chosen city's zone, or the device's for a GPS fix. */
+    fun cityZone(): java.time.ZoneId {
+        val city = Cities.all.firstOrNull { it.label == cityLabel || it.name == cityLabel }
+        return if (city != null) java.time.ZoneId.of(city.zone) else java.time.ZoneId.systemDefault()
+    }
 
-    fun nextPrayer(now: LocalDateTime = LocalDateTime.now()): Triple<String, Double, LocalDate> {
+    /**
+     * UTC offset in hours for that date. Read from the zone rules every time, so the Egyptian
+     * summer time (and every other DST) is respected instead of a fixed +2.
+     */
+    fun tzHoursFor(date: LocalDate): Double =
+        cityZone().rules.getOffset(date.atTime(12, 0)).totalSeconds / 3600.0
+
+    fun nowLocal(): LocalDateTime = LocalDateTime.now(cityZone())
+
+    fun nextPrayer(now: LocalDateTime = nowLocal()): Triple<String, Double, LocalDate> {
         val set = todaySet(now.toLocalDate())
         val list = set.ordered()
         val current = now.hour + now.minute / 60.0 + now.second / 3600.0

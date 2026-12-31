@@ -58,11 +58,7 @@ private fun LegalScreen(title: String, text: String, onBack: () -> Unit) {
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = MqDims.margin)
     ) {
-        TopBar(title = title) {
-            Box(Modifier.size(40.dp).clip(RoundedCornerShape(14.dp)).background(c.surface).border(1.dp, c.border, RoundedCornerShape(14.dp)).clickable { onBack() }, contentAlignment = Alignment.Center) {
-                MqIc(MqIcon.Back, 18.dp, c.textPri)
-            }
-        }
+        TopBar(title = title, onBack = onBack)
         MqCard(Modifier.fillMaxWidth()) {
             Column(Modifier.fillMaxWidth()) {
                 Text(

@@ -16,7 +16,6 @@ import com.mstudio.mawaqit.R
 import com.mstudio.mawaqit.data.Store
 import java.time.LocalDate
 import java.time.LocalDateTime
-import java.time.ZoneId
 
 object Adhan {
     const val CHANNEL_ID = "adhan"
@@ -65,7 +64,7 @@ object Adhan {
     }
 
     /** How many days ahead we keep alarms scheduled. */
-    const val DAYS = 8
+    const val DAYS = 10
 
     fun ensureChannels(context: Context) {
         ensureChannel(context)
@@ -137,7 +136,7 @@ object Adhan {
         if (!Store.notifications) return
         ensureChannels(context)
         val am = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-        val now = LocalDateTime.now()
+        val now = Store.nowLocal()
         val pre = Store.preAdhanMinutes.coerceIn(0, 120)
         for (i in 0 until days) {
             val date = LocalDate.now().plusDays(i.toLong())
@@ -150,7 +149,7 @@ object Adhan {
             Reminders.slotsFor(date, set, pre, now).forEach { slot ->
                 val allowed = if (slot.reminder) Store.isReminderOn(slot.prayer) else Store.isAdhanOn(slot.prayer)
                 if (!allowed) return@forEach
-                val millis = slot.at.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+                val millis = slot.at.atZone(Store.cityZone()).toInstant().toEpochMilli()
                 val pending = pi(context, slot)
                 try {
                     am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, millis, pending)
@@ -198,6 +197,11 @@ class AdhanReceiver : BroadcastReceiver() {
             val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
             val id = if (reminder) 9000 + prayer.hashCode() else prayer.hashCode()
             nm.notify(id, n)
+        } catch (t: Throwable) {
+        }
+        // Re-arm the next days so the alarms keep coming even if the app is never opened again.
+        try {
+            Adhan.reschedule(context, 3)
         } catch (t: Throwable) {
         }
     }

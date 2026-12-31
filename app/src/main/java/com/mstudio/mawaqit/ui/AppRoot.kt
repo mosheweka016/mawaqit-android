@@ -29,6 +29,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -77,6 +78,10 @@ fun AppRoot(startEntered: Boolean, googleReady: Boolean) {
         Tab("الأذكار", MqIcon.Sparkle),
         Tab("الملف", MqIcon.Person)
     )
+
+    // Every screen is a route inside one activity, so the system back button has to pop the route
+    // instead of closing the app.
+    BackHandler(enabled = route != null) { route = null }
 
     val activity = LocalContext.current as? Activity
     val scope = rememberCoroutineScope()

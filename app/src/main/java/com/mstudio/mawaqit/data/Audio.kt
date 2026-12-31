@@ -22,6 +22,16 @@ object Audio {
         return f.exists() && f.length() > 50_000L
     }
 
+    /** True when the device currently has a network that can reach the internet. */
+    fun hasNetwork(context: Context): Boolean = try {
+        val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
+        val active = cm.activeNetwork
+        val caps = if (active != null) cm.getNetworkCapabilities(active) else null
+        caps != null && caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET)
+    } catch (t: Throwable) {
+        true
+    }
+
     fun count(context: Context, reciterId: String): Int =
         folder(context, reciterId).listFiles()?.count { it.name.endsWith(".mp3") && it.length() > 50_000L } ?: 0
 

@@ -10,10 +10,12 @@ data class Reciter(
     val style: String,
     val ayahBase: String? = null,
     val surahBase: String? = null,
-    val surahCount: Int = 114
+    /** Surahs this reciter really has; null means all 114. */
+    val surahList: List<Int>? = null
 ) {
     /** Verse-by-verse playback (highlight, repeat, tafsir sync) needs per-ayah files. */
     val tracksAyah: Boolean get() = ayahBase != null
+    val surahCount: Int get() = surahList?.size ?: 114
     val label: String get() = if (style.isBlank()) name else "$name — $style"
 }
 
@@ -56,7 +58,11 @@ object Reciters {
         Reciter(
             "refaat", "محمد رفعت", "مرتل",
             surahBase = "https://cdn.mp3quran.net/audio/muhammad-refaat/r1/",
-            surahCount = 31
+            // The CDN quietly serves another reciter for the surahs he never recorded.
+            surahList = listOf(
+                1, 10, 11, 12, 17, 18, 19, 20, 48, 54, 55, 56, 69, 72, 73, 75, 76, 77, 78, 79,
+                81, 82, 83, 85, 86, 87, 88, 89, 96, 98, 100
+            )
         ),
         Reciter(
             "shahat", "الشحات محمد أنور", "مرتل",
@@ -79,6 +85,9 @@ object Reciters {
 
     fun surahUrl(r: Reciter, surah: Int): String? {
         val base = r.surahBase ?: return null
+        if (surah < 1 || surah > 114) return null
+        val list = r.surahList
+        if (list != null && list.indexOf(surah) < 0) return null
         return base + String.format(java.util.Locale.US, "%03d", surah) + ".mp3"
     }
 
