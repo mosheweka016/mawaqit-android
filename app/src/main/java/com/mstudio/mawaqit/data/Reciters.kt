@@ -48,6 +48,7 @@ object Reciters {
         ),
         Reciter(
             "banna", "محمود علي البنا", "مرتل",
+            ayahBase = "https://everyayah.com/data/mahmoud_ali_al_banna_32kbps/",
             surahBase = "https://cdn.mp3quran.net/audio/mahmoud-banna/r1/"
         ),
         Reciter(
@@ -72,6 +73,26 @@ object Reciters {
             "naina", "أحمد نعينع", "مرتل",
             ayahBase = "https://everyayah.com/data/Ahmed_Neana_128kbps/",
             surahBase = "https://cdn.mp3quran.net/audio/ahmad-naina/r1/"
+        ),
+        Reciter(
+            "mustafa_ismail", "مصطفى إسماعيل", "مرتل",
+            ayahBase = "https://everyayah.com/data/Mustafa_Ismail_48kbps/",
+            surahBase = "https://cdn.mp3quran.net/audio/mustafa-ismail/r2/"
+        ),
+        Reciter(
+            "jibreel", "محمد جبريل", "مرتل",
+            ayahBase = "https://everyayah.com/data/Muhammad_Jibreel_128kbps/",
+            surahBase = "https://cdn.mp3quran.net/audio/muhammad-jibreel/r1/"
+        ),
+        Reciter(
+            "suesy", "علي حجاج السويسي", "مرتل",
+            ayahBase = "https://everyayah.com/data/Ali_Hajjaj_AlSuesy_128kbps/",
+            surahBase = "https://cdn.mp3quran.net/audio/ali-souissi/r1/"
+        ),
+        Reciter(
+            "abdulkareem", "محمد عبد الكريم", "مرتل",
+            ayahBase = "https://everyayah.com/data/Muhammad_AbdulKareem_128kbps/",
+            surahBase = "https://cdn.mp3quran.net/audio/muhammad-abdulkareem/r2/"
         )
     )
 
