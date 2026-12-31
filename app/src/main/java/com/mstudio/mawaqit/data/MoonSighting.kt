@@ -128,7 +128,10 @@ object MoonSighting {
 
     // ---- parsing -------------------------------------------------------------
 
-    private class Parsed(val shots: List<Shot>, val conjunction: String?, val monthStart: String?)
+    /** A map image as it appears on the page, before it is downloaded. */
+    private class Raw(val url: String, val caption: String)
+
+    private class Parsed(val shots: List<Raw>, val conjunction: String?, val monthStart: String?)
 
     private fun parse(html: String): Parsed {
         val imgRe = Regex("""<img[^>]+src\s*=\s*["']([^"']+)["']""", RegexOption.IGNORE_CASE)
@@ -137,7 +140,7 @@ object MoonSighting {
             if (!Regex("""_\d\.(gif|png|jpe?g)$""", RegexOption.IGNORE_CASE).containsMatchIn(src)) return@mapNotNull null
             val before = text(html.substring(maxOf(0, m.range.first - 200), m.range.first))
             val caption = before.takeLast(60).trim()
-            Shot(abs(src), if (caption.any { it.isDigit() }) caption else "")
+            Raw(abs(src), if (caption.any { it.isDigit() }) caption else "")
         }.distinctBy { it.url }.toList()
 
         val conjunction = after(html, "سيحدث الاقتران المركزي", 300)

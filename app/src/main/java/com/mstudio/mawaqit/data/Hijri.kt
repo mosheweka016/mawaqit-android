@@ -12,8 +12,6 @@ object Hijri {
     )
     private val dayNames = listOf("الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت", "الأحد")
 
-    fun monthName(month: Int): String = monthNames[(month - 1).coerceIn(0, 11)]
-
     /** The Hijri date can sit a day off the local moon sighting; the user moves it here. */
     private fun shift(date: LocalDate): LocalDate = date.plusDays(Store.hijriOffset.toLong())
 
