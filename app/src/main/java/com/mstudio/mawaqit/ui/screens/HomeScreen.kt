@@ -157,7 +157,7 @@ fun HomeScreen(onOpenQuran: () -> Unit, onOpenAdhkar: () -> Unit, onOpenRamadan:
                 ) {
                     Text(name, style = MqType.label.copy(fontSize = 10.sp), color = if (active) c.gold else c.textSec, maxLines = 1)
                     Spacer(Modifier.height(4.dp))
-                    Text(PrayerTimes.format(hour), style = MqType.helper.copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold), color = if (active) c.gold else c.textPri)
+                    Text(PrayerTimes.format12(hour), style = MqType.helper.copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold), color = if (active) c.gold else c.textPri)
                 }
             }
         }

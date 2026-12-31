@@ -263,8 +263,15 @@ private fun LegendRow(color: Color, text: String) {
 }
 
 private fun stamp(at: Long): String = try {
-    DateTimeFormatter.ofPattern("d MMM yyyy - HH:mm")
-        .format(Instant.ofEpochMilli(at).atZone(ZoneId.systemDefault()))
+    val z = Instant.ofEpochMilli(at).atZone(ZoneId.systemDefault())
+    val date = DateTimeFormatter.ofPattern("d MMM yyyy", java.util.Locale.forLanguageTag("ar-EG-u-nu-latn")).format(z)
+    val h = when {
+        z.hour == 0 -> 12
+        z.hour > 12 -> z.hour - 12
+        else -> z.hour
+    }
+    val suffix = if (z.hour < 12) "ص" else "م"
+    "$date - $h:${String.format(java.util.Locale.US, "%02d", z.minute)} $suffix"
 } catch (t: Throwable) {
     ""
 }
