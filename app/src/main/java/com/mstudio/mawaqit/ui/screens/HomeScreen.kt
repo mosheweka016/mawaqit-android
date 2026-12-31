@@ -163,15 +163,6 @@ fun HomeScreen(onOpenQuran: () -> Unit, onOpenAdhkar: () -> Unit, onOpenRamadan:
         }
         Spacer(Modifier.height(20.dp))
 
-        SectionLabel("وصول سريع")
-        Spacer(Modifier.height(10.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            QuickCard("القرآن", MqIcon.Book, Modifier.weight(1f), onOpenQuran)
-            QuickCard("الأذكار", MqIcon.Sparkle, Modifier.weight(1f), onOpenAdhkar)
-            QuickCard("رمضان", MqIcon.Moon, Modifier.weight(1f), onOpenRamadan)
-        }
-        Spacer(Modifier.height(16.dp))
-
         // The tools card starts closed; tapping the header opens it in place and shows the tools.
         Spacer(Modifier.height(4.dp))
         MqCard(Modifier.fillMaxWidth(), pad = 0.dp) {
@@ -205,7 +196,7 @@ fun HomeScreen(onOpenQuran: () -> Unit, onOpenAdhkar: () -> Unit, onOpenRamadan:
                 if (toolsOpen) {
                     Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp)) {
                         com.mstudio.mawaqit.ui.ListRow(MqIcon.Moon, "الأهلة", subtitle = "خرائط رؤية الهلال شهر بشهر", onClick = onOpenMoon)
-                        com.mstudio.mawaqit.ui.ListRow(MqIcon.Moon, "التقويم الهجري", subtitle = "الشهور والمناسبات", onClick = onOpenCalendar)
+                        com.mstudio.mawaqit.ui.ListRow(MqIcon.Calendar, "التقويم الهجري", subtitle = "الشهور والمناسبات", onClick = onOpenCalendar)
                         com.mstudio.mawaqit.ui.ListRow(MqIcon.Book, "القرآن", subtitle = "114 سورة وتلاوة", onClick = onOpenQuran)
                         com.mstudio.mawaqit.ui.ListRow(MqIcon.Sparkle, "الأذكار", subtitle = "صباح ومساء وبعد الصلاة والنوم", onClick = onOpenAdhkar)
                         com.mstudio.mawaqit.ui.ListRow(MqIcon.Person, "الملف الشخصي", subtitle = "إحصاءاتك على الجهاز", onClick = onOpenProfile)

@@ -17,7 +17,8 @@ import androidx.compose.ui.unit.dp
 enum class MqIcon {
     Home, Compass, Book, Sparkle, Person, Bell, BellOff, Clock, Moon, Sun, Pin, Search,
     Chevron, Back, Bookmark, Share, Play, Pause, Next, Prev, Gear, Edit, Trash, Alert,
-    Check, Plus, Minus, Wifi, WifiOff, Refresh, Kaaba, Download, Cloud, User, Google, Lock
+    Check, Plus, Minus, Wifi, WifiOff, Refresh, Kaaba, Download, Cloud, User, Google, Lock,
+    Calendar
 }
 
 @Composable
@@ -143,6 +144,20 @@ fun MqIc(icon: MqIcon, size: Dp = 24.dp, color: Color, stroke: Float = 1.7f, mod
             MqIcon.Back -> {
                 val path = Path().apply { moveTo(p(9f), p(6f)); lineTo(p(15f), p(12f)); lineTo(p(9f), p(18f)) }
                 drawPath(path, c, style = st)
+            }
+            MqIcon.Calendar -> {
+                // A month grid: rounded frame, two hanging rings, a header line and four day cells.
+                val frame = Path().apply {
+                    moveTo(p(4f), p(6.5f)); lineTo(p(20f), p(6.5f))
+                    lineTo(p(20f), p(20f)); lineTo(p(4f), p(20f)); close()
+                }
+                drawPath(frame, c, style = st)
+                drawLine(c, Offset(p(4f), p(10.5f)), Offset(p(20f), p(10.5f)), strokeWidth = 1.7f * s, cap = StrokeCap.Round)
+                drawLine(c, Offset(p(8.5f), p(3.5f)), Offset(p(8.5f), p(6.5f)), strokeWidth = 1.7f * s, cap = StrokeCap.Round)
+                drawLine(c, Offset(p(15.5f), p(3.5f)), Offset(p(15.5f), p(6.5f)), strokeWidth = 1.7f * s, cap = StrokeCap.Round)
+                listOf(8f to 14.5f, 12f to 14.5f, 16f to 14.5f, 8f to 17.5f, 12f to 17.5f).forEach { (x, y) ->
+                    drawCircle(c, radius = 0.9f * s, center = Offset(p(x), p(y)))
+                }
             }
             MqIcon.Bookmark -> {
                 val path = Path().apply { moveTo(p(6.5f), p(4f)); lineTo(p(17.5f), p(4f)); lineTo(p(17.5f), p(20f)); lineTo(p(12f), p(15.5f)); lineTo(p(6.5f), p(20f)); close() }
