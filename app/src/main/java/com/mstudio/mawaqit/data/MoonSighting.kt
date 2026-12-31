@@ -90,6 +90,12 @@ object MoonSighting {
             val url = pageUrl(year, month)
             try {
                 val html = httpText(url) ?: throw IllegalStateException("page")
+                // The site keeps a placeholder page ("هلال هذا الشهر") for months it has not
+                // published yet; never show a map for a month the page does not name.
+                val monthName = Hijri.monthName(month)
+                if (!html.contains(monthName)) {
+                    throw IllegalStateException("page does not cover $monthName")
+                }
                 val parsed = parse(html)
                 val shots = ArrayList<Shot>()
                 parsed.shots.take(2).forEachIndexed { i, shot ->
@@ -107,7 +113,8 @@ object MoonSighting {
                     .put("conj", parsed.conjunction ?: "")
                     .put("start", parsed.monthStart ?: "")
                     .put("caps", JSONArray(shots.map { it.caption }))
-                metaFile(ctx, year, month).writeText(json.toString())
+                // Only remember a month that actually had a map, so a later visit retries.
+                if (shots.isNotEmpty()) metaFile(ctx, year, month).writeText(json.toString())
                 Map(year, month, url, shots, parsed.conjunction, parsed.monthStart, savedAt, false)
             } catch (t: Throwable) {
                 Log.w("MoonSighting", "load failed: ${t.message}")
