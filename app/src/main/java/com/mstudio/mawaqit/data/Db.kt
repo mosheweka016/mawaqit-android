@@ -113,8 +113,15 @@ class Db(context: Context) : SQLiteOpenHelper(context, "mawaqit.db", null, 5) {
     }
 
     fun addDhikr(categoryId: String, itemId: String, delta: Int, day: String) {
+        // ON CONFLICT ... DO UPDATE needs SQLite 3.24 (API 29); minSdk is 26, so read then write.
         val db = writableDatabase
-        db.execSQL("INSERT INTO adhkar_progress (category_id, item_id, count, day) VALUES (?, ?, ?, ?) ON CONFLICT(category_id, item_id, day) DO UPDATE SET count = count + ?", arrayOf(categoryId, itemId, delta, day, delta))
+        val cv = ContentValues().apply {
+            put("category_id", categoryId)
+            put("item_id", itemId)
+            put("count", dhikrCount(categoryId, itemId, day) + delta)
+            put("day", day)
+        }
+        db.insertWithOnConflict("adhkar_progress", null, cv, SQLiteDatabase.CONFLICT_REPLACE)
         bumpActivity(day, adhkar = delta)
     }
 
@@ -137,10 +144,21 @@ class Db(context: Context) : SQLiteOpenHelper(context, "mawaqit.db", null, 5) {
     }
 
     private fun bumpActivity(day: String, pages: Int = 0, adhkar: Int = 0) {
-        writableDatabase.execSQL(
-            "INSERT INTO activity (day, pages, adhkar) VALUES (?, ?, ?) ON CONFLICT(day) DO UPDATE SET pages = pages + ?, adhkar = adhkar + ?",
-            arrayOf(day, pages, adhkar, pages, adhkar)
-        )
+        val db = writableDatabase
+        var p = pages
+        var a = adhkar
+        db.rawQuery("SELECT pages, adhkar FROM activity WHERE day = ?", arrayOf(day)).use { c ->
+            if (c.moveToFirst()) {
+                p += c.getInt(0)
+                a += c.getInt(1)
+            }
+        }
+        val cv = ContentValues().apply {
+            put("day", day)
+            put("pages", p)
+            put("adhkar", a)
+        }
+        db.insertWithOnConflict("activity", null, cv, SQLiteDatabase.CONFLICT_REPLACE)
     }
 
     fun addPages(day: String, pages: Int) = bumpActivity(day, pages = pages)
@@ -356,7 +374,10 @@ class Db(context: Context) : SQLiteOpenHelper(context, "mawaqit.db", null, 5) {
         val db = writableDatabase
         for (t in listOf(
             "adhkar_progress", "bookmarks", "reading_progress", "prayer_log", "daily_cache",
-            "activity", "read_pages", "adhkar_fav", "quran_fav", "playlists", "playlist_items", "tafsir"
+            "activity", "read_pages", "adhkar_fav", "quran_fav", "playlists", "playlist_items", "tafsir",
+            // A real reset: the saved location, the per-prayer switches and the calculation settings
+            // used to survive "مسح البيانات" and come back on the next launch.
+            "locations", "reminders", "prayer_settings"
         )) {
             db.execSQL("DELETE FROM $t")
         }

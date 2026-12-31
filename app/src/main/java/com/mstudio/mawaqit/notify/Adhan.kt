@@ -180,24 +180,46 @@ class AdhanReceiver : BroadcastReceiver() {
             context, 0, Intent(context, MainActivity::class.java),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-        val channel = if (reminder) Adhan.PRE_CHANNEL_ID else Adhan.channelFor(context, Store.adhanSound)
         val minutes = Store.preAdhanMinutes
         val title = if (reminder) "باقي $minutes دقيقة على صلاة $prayer" else "حان الآن وقت صلاة $prayer"
-        val text = if (reminder) "استعد للصلاة · مواقيت" else "الله أكبر · مواقيت"
-        val n = NotificationCompat.Builder(context, channel)
-            .setSmallIcon(R.drawable.ic_stat_adhan)
-            .setContentTitle(title)
-            .setContentText(text)
-            .setPriority(NotificationCompat.PRIORITY_HIGH)
-            .setCategory(if (reminder) NotificationCompat.CATEGORY_REMINDER else NotificationCompat.CATEGORY_ALARM)
-            .setAutoCancel(true)
-            .setContentIntent(open)
-            .build()
-        try {
-            val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-            val id = if (reminder) 9000 + prayer.hashCode() else prayer.hashCode()
-            nm.notify(id, n)
-        } catch (t: Throwable) {
+        if (reminder) {
+            // The short reminder stays a notification sound.
+            val n = NotificationCompat.Builder(context, Adhan.PRE_CHANNEL_ID)
+                .setSmallIcon(R.drawable.ic_stat_adhan)
+                .setContentTitle(title)
+                .setContentText("استعد للصلاة · مواقيت")
+                .setPriority(NotificationCompat.PRIORITY_HIGH)
+                .setCategory(NotificationCompat.CATEGORY_REMINDER)
+                .setAutoCancel(true)
+                .setContentIntent(open)
+                .build()
+            try {
+                val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+                nm.notify(9000 + prayer.hashCode(), n)
+            } catch (t: Throwable) {
+            }
+        } else {
+            // The adhan itself is played as alarm audio by the service, which also posts the
+            // notification with the stop button. If the system refuses the service, the service
+            // falls back to the notification sound on its own.
+            val started = AdhanPlayerService.start(context, Store.adhanSound, prayer)
+            if (!started) {
+                val channel = Adhan.channelFor(context, Store.adhanSound)
+                val n = NotificationCompat.Builder(context, channel)
+                    .setSmallIcon(R.drawable.ic_stat_adhan)
+                    .setContentTitle(title)
+                    .setContentText("الله أكبر · مواقيت")
+                    .setPriority(NotificationCompat.PRIORITY_HIGH)
+                    .setCategory(NotificationCompat.CATEGORY_ALARM)
+                    .setAutoCancel(true)
+                    .setContentIntent(open)
+                    .build()
+                try {
+                    val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+                    nm.notify(prayer.hashCode(), n)
+                } catch (t: Throwable) {
+                }
+            }
         }
         // Re-arm the next days so the alarms keep coming even if the app is never opened again.
         try {

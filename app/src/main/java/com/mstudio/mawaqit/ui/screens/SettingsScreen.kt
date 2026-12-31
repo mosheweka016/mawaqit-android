@@ -66,6 +66,8 @@ fun SettingsScreen(
     var showMethod by remember { mutableStateOf(false) }
     var showAsr by remember { mutableStateOf(false) }
     var showCity by remember { mutableStateOf(false) }
+    var showHighLat by remember { mutableStateOf(false) }
+    var showHijri by remember { mutableStateOf(false) }
     var showPre by remember { mutableStateOf(false) }
     var confirmClear by remember { mutableStateOf(false) }
     var confirmDeleteAccount by remember { mutableStateOf(false) }
@@ -154,6 +156,8 @@ fun SettingsScreen(
                 Sep()
                 ListRow(MqIcon.Clock, "المذهب", value = Store.asr.label, onClick = { showAsr = true })
                 Sep()
+                ListRow(MqIcon.Alert, "قاعدة خطوط العرض العالية", value = Store.highLat.label, onClick = { showHighLat = true })
+                Sep()
                 ListRow(MqIcon.Pin, "الموقع", value = Store.cityLabel.substringBefore("،"), onClick = { showCity = true })
                 Sep()
                 ListRow(MqIcon.Compass, "حدد موقعي", subtitle = locationMsg ?: if (locating) "بندور على موقعك…" else "باستخدام GPS الجهاز", onClick = { locate() })
@@ -204,6 +208,31 @@ fun SettingsScreen(
                     "لو الإشعارات مش بتظهر: اتأكد إن إذن الإشعارات مفتوح للتطبيق من إعدادات أندرويد، واستثنيه من تحسين البطارية عشان التنبيه مييجيش متأخر.",
                     style = MqType.label, color = c.textTer, modifier = Modifier.padding(14.dp)
                 )
+                val exactBlocked = android.os.Build.VERSION.SDK_INT >= 31 &&
+                    !(appCtx.getSystemService(android.content.Context.ALARM_SERVICE) as android.app.AlarmManager).canScheduleExactAlarms()
+                if (exactBlocked) {
+                    Sep()
+                    Row(
+                        Modifier.fillMaxWidth().clickable {
+                            try {
+                                appCtx.startActivity(
+                                    android.content.Intent(android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM)
+                                        .setData(android.net.Uri.parse("package:" + appCtx.packageName))
+                                        .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                                )
+                            } catch (t: Throwable) {
+                            }
+                        }.padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        MqIc(MqIcon.Alert, 16.dp, c.red)
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            "التنبيهات الدقيقة مقفولة، فالأذان ممكن يتأخر. دوس هنا واسمح بالمنبهات.",
+                            style = MqType.label, color = c.red
+                        )
+                    }
+                }
                 val notifBlocked = android.os.Build.VERSION.SDK_INT >= 33 &&
                     androidx.core.content.ContextCompat.checkSelfPermission(
                         appCtx, android.Manifest.permission.POST_NOTIFICATIONS
@@ -235,13 +264,43 @@ fun SettingsScreen(
         }
         Spacer(Modifier.height(16.dp))
         Text("المظهر", style = MqType.label, color = c.textTer, modifier = Modifier.padding(bottom = 6.dp))
-        MqCard(Modifier.fillMaxWidth()) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("الوضع", style = MqType.body, color = c.textPri, modifier = Modifier.weight(1f))
-                Segmented(listOf("تلقائي", "فاتح", "غامق"), when (theme) { "auto" -> 0; "light" -> 1; else -> 2 }, onSelect = { i ->
-                    theme = listOf("auto", "light", "dark")[i]
-                    Store.applyTheme(theme)
-                })
+        MqCard(Modifier.fillMaxWidth(), pad = 0.dp) {
+            Column {
+                Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("الوضع", style = MqType.body, color = c.textPri, modifier = Modifier.weight(1f))
+                    Segmented(listOf("تلقائي", "فاتح", "غامق"), when (theme) { "auto" -> 0; "light" -> 1; else -> 2 }, onSelect = { i ->
+                        theme = listOf("auto", "light", "dark")[i]
+                        Store.applyTheme(theme)
+                    })
+                }
+                Sep()
+                ListRow(
+                    MqIcon.Moon,
+                    "التاريخ الهجري",
+                    subtitle = "لو التاريخ مزحوط عن إعلان الدار",
+                    value = when (Store.hijriOffset) {
+                        -1 -> "متقدم يوم"
+                        1 -> "متأخر يوم"
+                        else -> "زي أم القرى"
+                    },
+                    onClick = { showHijri = true }
+                )
+                Sep()
+                Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("ثيم رمضان", style = MqType.body, color = c.textPri)
+                        Text("أخضر وذهبي جوه رمضان بس", style = MqType.label, color = c.textTer)
+                    }
+                    MqSwitch(Store.ramadanTheme) { Store.setRamadanTheme(it) }
+                }
+                Sep()
+                Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("معاينة قسم رمضان", style = MqType.body, color = c.textPri)
+                        Text("يظهر التاب بره رمضان عشان تشوفه", style = MqType.label, color = c.textTer)
+                    }
+                    MqSwitch(Store.ramadanPreview) { Store.setRamadanPreview(it) }
+                }
             }
         }
         Spacer(Modifier.height(16.dp))
@@ -317,6 +376,23 @@ fun SettingsScreen(
     if (showAsr) ChoiceSheet("المذهب", AsrMethod.values().map { it.label }, AsrMethod.values().indexOf(Store.asr), { showAsr = false }) { i ->
         Store.useAsr(AsrMethod.values()[i]); showAsr = false
     }
+    if (showHighLat) {
+        val options = com.mstudio.mawaqit.data.HighLatRule.values().map { it.label }
+        ChoiceSheet("قاعدة خطوط العرض العالية", options, Store.highLat.ordinal, { showHighLat = false }) { i ->
+            Store.useHighLat(com.mstudio.mawaqit.data.HighLatRule.values()[i])
+            showHighLat = false
+        }
+    }
+
+    if (showHijri) {
+        val options = listOf("زي أم القرى", "متأخر يوم", "متقدم يوم")
+        val sel = when (Store.hijriOffset) { 1 -> 1; -1 -> 2; else -> 0 }
+        ChoiceSheet("التاريخ الهجري", options, sel, { showHijri = false }) { i ->
+            Store.setHijriOffset(when (i) { 1 -> 1; 2 -> -1; else -> 0 })
+            showHijri = false
+        }
+    }
+
     if (showCity) ChoiceSheet("الموقع", Cities.all.map { it.label }, Cities.all.indexOfFirst { it.label == Store.cityLabel }, { showCity = false }) { i ->
         Store.useCity(Cities.all[i]); showCity = false
     }

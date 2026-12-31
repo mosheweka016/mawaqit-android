@@ -64,7 +64,7 @@ fun HijriCalendarScreen(onBack: () -> Unit) {
     val firstDate = remember(year, month) { Hijri.firstOfMonth(year, month) }
     // Monday = 0 in our labels, LocalDate.dayOfWeek: Monday = 1
     val leading = remember(firstDate) { firstDate.dayOfWeek.value - 1 }
-    val events = remember(month) { Hijri.eventsInMonth(month) }
+    val events = remember(year, month) { Hijri.eventsInMonth(year, month) }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = MqDims.margin)) {
         TopBar(title = "التقويم الهجري", onBack = onBack)

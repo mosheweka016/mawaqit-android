@@ -99,7 +99,25 @@ object MqType {
 
 @Composable
 fun MqTheme(dark: Boolean, content: @Composable () -> Unit) {
-    val c = if (dark) darkColors else lightColors
+    val base = if (dark) darkColors else lightColors
+    // Ramadan: the accent turns green and the gold moves to the highlights. Only inside the
+    // season, and only while the user keeps the theme on.
+    val c = if (com.mstudio.mawaqit.data.Store.ramadanPalette()) {
+        if (dark) base.copy(
+            gold = Color(0xFF3FA97F),
+            goldLight = Color(0xFFD9B76C),
+            surface = Color(0xFF0D1B17),
+            surface2 = Color(0xFF12241E),
+            surface3 = Color(0xFF17302A),
+            bg2 = Color(0xFF08120F)
+        ) else base.copy(
+            gold = Color(0xFF0B6B4F),
+            goldLight = Color(0xFF8A6A22),
+            surface2 = Color(0xFFF2F8F4),
+            surface3 = Color(0xFFE8F2EC),
+            bg2 = Color(0xFFEFF5F0)
+        )
+    } else base
     CompositionLocalProvider(LocalMqColors provides c, content = content)
 }
 

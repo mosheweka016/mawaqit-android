@@ -35,6 +35,9 @@ object Backup {
         settings.put("repeat_times", Store.repeatTimes)
         settings.put("auto_next", Store.autoNext)
         settings.put("inline_tafsir", Store.inlineTafsir)
+        settings.put("hijri_offset", Store.hijriOffset)
+        settings.put("ramadan_theme", Store.ramadanTheme)
+        settings.put("khatma_finished", Store.khatmaFinished)
         root.put("settings", settings)
         val stats = JSONObject()
         stats.put("pages_this_month", s.pages)
@@ -100,6 +103,9 @@ object Backup {
                 if (settings.has("repeat_times")) Store.setRepeat(settings.optInt("repeat_times", 1))
                 if (settings.has("auto_next")) Store.updateAutoNext(settings.optBoolean("auto_next", true))
                 if (settings.has("inline_tafsir")) Store.updateInlineTafsir(settings.optBoolean("inline_tafsir", true))
+                if (settings.has("hijri_offset")) Store.setHijriOffset(settings.optInt("hijri_offset", 0))
+                if (settings.has("ramadan_theme")) Store.setRamadanTheme(settings.optBoolean("ramadan_theme", true))
+                if (settings.has("khatma_finished")) Store.setKhatmaFinished(settings.optInt("khatma_finished", 0))
             }
             count
         } catch (t: Throwable) {

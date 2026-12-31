@@ -33,6 +33,16 @@ object Store {
     var repeatTimes by mutableStateOf(1)
     var autoNext by mutableStateOf(true)
     var inlineTafsir by mutableStateOf(true)
+    /** ±days the user moves the Hijri date (local moon sighting). */
+    var hijriOffset by mutableStateOf(0)
+    var ramadanTheme by mutableStateOf(true)
+    var ramadanPreview by mutableStateOf(false)
+    var ramadanNotifs by mutableStateOf(true)
+    /** Juz finished in this Ramadan's khatma. */
+    var khatmaFinished by mutableStateOf(0)
+    var kidsStart by mutableStateOf(0L)
+    var kidsDay by mutableStateOf("")
+    var sadaqahDay by mutableStateOf("")
 
     val adhanFlags = androidx.compose.runtime.mutableStateMapOf<String, Boolean>()
     val reminderFlags = androidx.compose.runtime.mutableStateMapOf<String, Boolean>()
@@ -60,6 +70,14 @@ object Store {
         repeatTimes = prefs.getInt("repeat_times", 1)
         autoNext = prefs.getBoolean("auto_next", true)
         inlineTafsir = prefs.getBoolean("inline_tafsir", true)
+        hijriOffset = prefs.getInt("hijri_offset", 0)
+        ramadanTheme = prefs.getBoolean("ramadan_theme", true)
+        ramadanPreview = prefs.getBoolean("ramadan_preview", false)
+        ramadanNotifs = prefs.getBoolean("ramadan_notifs", true)
+        khatmaFinished = prefs.getInt("khatma_finished", 0)
+        kidsStart = prefs.getLong("kids_start", 0L)
+        kidsDay = prefs.getString("kids_day", "") ?: ""
+        sadaqahDay = prefs.getString("sadaqah_day", "") ?: ""
         loadPrayerFlags()
     }
 
@@ -143,12 +161,27 @@ object Store {
         guest = true
         userName = "زائر"
         accountEmail = null
+        consentDate = null
         cityLabel = "القاهرة، مصر"
         lat = 30.0444
         lng = 31.2357
         notifications = true
         preAdhanMinutes = 10
         themeMode = "auto"
+        adhanSound = "adhan"
+        reciterId = "abdulbasit_murattal"
+        repeatTimes = 1
+        autoNext = true
+        inlineTafsir = true
+        hijriOffset = 0
+        ramadanTheme = true
+        ramadanPreview = false
+        ramadanNotifs = true
+        khatmaFinished = 0
+        kidsStart = 0L
+        kidsDay = ""
+        sadaqahDay = ""
+        try { db.setDefaultLocation("القاهرة، مصر", 30.0444, 31.2357, "manual") } catch (t: Throwable) {}
         loadPrayerFlags()
     }
 
@@ -163,6 +196,20 @@ object Store {
     }
 
     fun setReciter(id: String) { reciterId = id; prefs.edit().putString("reciter", id).apply() }
+    fun setHijriOffset(v: Int) { hijriOffset = v; prefs.edit().putInt("hijri_offset", v).apply() }
+    fun setRamadanTheme(v: Boolean) { ramadanTheme = v; prefs.edit().putBoolean("ramadan_theme", v).apply() }
+    fun setRamadanPreview(v: Boolean) { ramadanPreview = v; prefs.edit().putBoolean("ramadan_preview", v).apply() }
+    fun setRamadanNotifs(v: Boolean) { ramadanNotifs = v; prefs.edit().putBoolean("ramadan_notifs", v).apply() }
+    fun setKhatmaFinished(v: Int) { khatmaFinished = v; prefs.edit().putInt("khatma_finished", v).apply() }
+    fun setKidsStart(v: Long, day: String) {
+        kidsStart = v; kidsDay = day
+        prefs.edit().putLong("kids_start", v).putString("kids_day", day).apply()
+    }
+    fun setSadaqahDay(day: String) { sadaqahDay = day; prefs.edit().putString("sadaqah_day", day).apply() }
+    /** The Ramadan tab shows inside the season, or when the user turned the preview on. */
+    fun ramadanVisible(): Boolean = ramadanPreview || Ramadan.inSeason(java.time.LocalDate.now(cityZone()))
+    /** The green/gold Ramadan palette, when the season is on and the user kept the theme. */
+    fun ramadanPalette(): Boolean = ramadanTheme && Ramadan.inSeason(java.time.LocalDate.now(cityZone()))
     fun setRepeat(n: Int) { repeatTimes = n; prefs.edit().putInt("repeat_times", n).apply() }
     fun updateAutoNext(on: Boolean) { autoNext = on; prefs.edit().putBoolean("auto_next", on).apply() }
     fun updateInlineTafsir(on: Boolean) { inlineTafsir = on; prefs.edit().putBoolean("inline_tafsir", on).apply() }
@@ -229,7 +276,9 @@ object Store {
         }
         val tomorrow = now.toLocalDate().plusDays(1)
         val tset = todaySet(tomorrow)
-        return Triple("الفجر", tset.fajr, tomorrow)
+        // A field can be NaN at high latitude; fall back to the first prayer we could compute.
+        val firstNext = tset.ordered().firstOrNull { !it.second.isNaN() }
+        return Triple(firstNext?.first ?: "الفجر", firstNext?.second ?: Double.NaN, tomorrow)
     }
 
     fun stats(): Stats {

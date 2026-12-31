@@ -23,6 +23,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -52,7 +53,7 @@ import com.mstudio.mawaqit.ui.screens.TermsScreen
 import com.mstudio.mawaqit.ui.screens.HomeScreen
 import com.mstudio.mawaqit.ui.screens.LoginScreen
 import com.mstudio.mawaqit.ui.screens.ProfileScreen
-import com.mstudio.mawaqit.ui.screens.QiblaScreen
+import com.mstudio.mawaqit.ui.screens.RamadanScreen
 import com.mstudio.mawaqit.ui.screens.QuranReaderScreen
 import com.mstudio.mawaqit.ui.screens.ReciterPickerScreen
 import com.mstudio.mawaqit.ui.screens.DownloadsScreen
@@ -61,23 +62,28 @@ import com.mstudio.mawaqit.ui.screens.NowPlayingBar
 import com.mstudio.mawaqit.ui.screens.QuranScreen
 import com.mstudio.mawaqit.ui.screens.SettingsScreen
 
-private data class Tab(val label: String, val icon: MqIcon)
+private data class Tab(val id: String, val label: String, val icon: MqIcon)
 
 @Composable
 fun AppRoot(startEntered: Boolean, googleReady: Boolean) {
-    var entered by remember { mutableStateOf(startEntered) }
-    var tab by remember { mutableStateOf(0) }
-    var route by remember { mutableStateOf<String?>(null) }
-    var routeArg by remember { mutableStateOf(0) }
-    var routeAyah by remember { mutableStateOf(0) }
+    // rememberSaveable: rotating the phone used to throw everything back to the home tab.
+    var entered by rememberSaveable { mutableStateOf(startEntered) }
+    var tab by rememberSaveable { mutableStateOf("home") }
+    var route by rememberSaveable { mutableStateOf<String?>(null) }
+    var routeArg by rememberSaveable { mutableStateOf(0) }
+    var routeAyah by rememberSaveable { mutableStateOf(0) }
+    var routeId by rememberSaveable { mutableStateOf("") }
 
-    val tabs = listOf(
-        Tab("الرئيسية", MqIcon.Home),
-        Tab("القبلة", MqIcon.Compass),
-        Tab("القرآن", MqIcon.Book),
-        Tab("الأذكار", MqIcon.Sparkle),
-        Tab("الملف", MqIcon.Person)
-    )
+    // The Ramadan tab only exists inside the season (or while the user keeps the preview on).
+    val tabs = buildList {
+        add(Tab("home", "الرئيسية", MqIcon.Home))
+        if (Store.ramadanVisible()) add(Tab("ramadan", "رمضان", MqIcon.Moon))
+        add(Tab("quran", "القرآن", MqIcon.Book))
+        add(Tab("adhkar", "الأذكار", MqIcon.Sparkle))
+        add(Tab("profile", "الملف", MqIcon.Person))
+    }
+    // If the season ends while he is on the Ramadan tab, fall back to home.
+    LaunchedEffect(tabs.size) { if (tabs.none { it.id == tab }) tab = "home" }
 
     // Every screen is a route inside one activity, so the system back button has to pop the route
     // instead of closing the app.
@@ -205,26 +211,33 @@ fun AppRoot(startEntered: Boolean, googleReady: Boolean) {
                             route == "calendar" -> HijriCalendarScreen(onBack = { route = null })
                             route == "privacy" -> PrivacyPolicyScreen(onBack = { route = null })
                             route == "terms" -> TermsScreen(onBack = { route = null })
-                            route == "adhkar" -> AdhkarReaderScreen(categoryId = if (routeArg == 0) "morning" else "evening", onBack = { route = null })
+                            route == "adhkar" -> AdhkarReaderScreen(categoryId = routeId.ifBlank { "morning" }, onBack = { route = null })
                             else -> when (tab) {
-                                0 -> if (Store.todaySet().fajr.isNaN()) {
-                                    ErrorScreen(onRetry = { tab = 0 }, onOpenSettings = { route = "settings" })
+                                "home" -> if (Store.todaySet().fajr.isNaN()) {
+                                    ErrorScreen(
+                                        onRetry = {
+                                            // Re-read the saved location and recalculate, then go home.
+                                            Store.init(appContext)
+                                            tab = "home"
+                                        },
+                                        onOpenSettings = { route = "settings" }
+                                    )
                                 } else Scrollable { HomeScreen(
-                                    onOpenQuran = { tab = 2 },
-                                    onOpenAdhkar = { tab = 3 },
-                                    onOpenQibla = { tab = 1 },
+                                    onOpenQuran = { tab = "quran" },
+                                    onOpenAdhkar = { tab = "adhkar" },
+                                    onOpenRamadan = { tab = "ramadan" },
                                     onOpenSettings = { route = "settings" },
-                                    onOpenProfile = { tab = 4 },
+                                    onOpenProfile = { tab = "profile" },
                                     onOpenCalendar = { route = "calendar" }
                                 ) }
-                                1 -> Scrollable { QiblaScreen() }
-                                2 -> QuranScreen(
+                                "ramadan" -> Scrollable { RamadanScreen(onOpenSettings = { route = "settings" }) }
+                                "quran" -> QuranScreen(
                                     onOpenSurah = { n, a -> routeArg = n; routeAyah = a; route = "reader" },
                                     onOpenReciters = { route = "reciters" },
                                     onOpenDownloads = { route = "downloads" },
                                     onOpenFavorites = { route = "favorites" }
                                 )
-                                3 -> Scrollable { AdhkarScreen(onOpenCategory = { id -> routeArg = if (id == "evening") 1 else 0; route = "adhkar" }) }
+                                "adhkar" -> Scrollable { AdhkarScreen(onOpenCategory = { id -> routeId = id; route = "adhkar" }) }
                                 else -> Scrollable { ProfileScreen(onOpenSettings = { route = "settings" }, onOpenBookmarks = { route = "bookmarks" }) }
                             }
                         }
@@ -249,17 +262,17 @@ private fun Scrollable(content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun BottomBar(tabs: List<Tab>, selected: Int, onSelect: (Int) -> Unit) {
+private fun BottomBar(tabs: List<Tab>, selected: String, onSelect: (String) -> Unit) {
     val c = LocalMqColors.current
     Row(
         Modifier.fillMaxWidth().height(86.dp).background(c.bg2).navigationBarsPadding().padding(horizontal = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceEvenly
     ) {
-        tabs.forEachIndexed { i, t ->
-            val active = i == selected
+        tabs.forEach { t ->
+            val active = t.id == selected
             Column(
-                Modifier.clip(RoundedCornerShape(14.dp)).clickable { onSelect(i) }.padding(horizontal = 10.dp, vertical = 6.dp),
+                Modifier.clip(RoundedCornerShape(14.dp)).clickable { onSelect(t.id) }.padding(horizontal = 10.dp, vertical = 6.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Box(

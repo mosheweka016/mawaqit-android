@@ -24,6 +24,8 @@ object RemoteConfig {
     const val URL_API = "https://api.github.com/repos/mosheweka016/mawaqit-config/contents/config.json"
     const val URL_MAIN = URL_RAW
     private const val MIN_REFRESH_MS = 15 * 60 * 1000L
+    /** A cached maintenance flag older than this is ignored, so a failed check cannot brick the app. */
+    private const val MAX_CACHE_MS = 24 * 60 * 60 * 1000L
 
     var maintenance by mutableStateOf(false)
         private set
@@ -46,7 +48,8 @@ object RemoteConfig {
     fun loadCached(context: Context) {
         val prefs = context.getSharedPreferences("mawaqit", Context.MODE_PRIVATE)
         checkedAt = prefs.getLong("cfg_at", 0L)
-        maintenance = prefs.getBoolean("cfg_maint", false)
+        val fresh = System.currentTimeMillis() - checkedAt < MAX_CACHE_MS
+        maintenance = fresh && prefs.getBoolean("cfg_maint", false)
         maintenanceMessage = prefs.getString("cfg_maint_msg", maintenanceMessage) ?: maintenanceMessage
         minVersion = prefs.getInt("cfg_min_ver", 0)
         updateMessage = prefs.getString("cfg_upd_msg", updateMessage) ?: updateMessage

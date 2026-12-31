@@ -145,9 +145,8 @@ object PrayerTimes {
                 else -> {}
             }
         }
-        if (fajr.isNaN() || isha.isNaN() || asrT.isNaN() || sunrise.isNaN() || maghrib.isNaN()) {
-            return PrayerSet(Double.NaN, Double.NaN, Double.NaN, Double.NaN, Double.NaN, Double.NaN)
-        }
+        // A field can stay NaN (very high latitude). Keep the rest of the day usable: every screen
+        // shows "--:--" for the field it could not compute instead of losing the whole day.
         return PrayerSet(fixHour(fajr), fixHour(sunrise), fixHour(dhuhr), fixHour(asrT), fixHour(maghrib), fixHour(isha))
     }
 

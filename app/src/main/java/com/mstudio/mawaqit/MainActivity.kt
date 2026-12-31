@@ -28,6 +28,7 @@ class MainActivity : ComponentActivity() {
         Store.systemDark = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
         Adhan.ensureChannels(this)
         Adhan.reschedule(this)
+        com.mstudio.mawaqit.notify.RamadanAlarms.reschedule(this)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) {

@@ -51,7 +51,7 @@ import java.time.LocalDateTime
 import java.util.Locale
 
 @Composable
-fun HomeScreen(onOpenQuran: () -> Unit, onOpenAdhkar: () -> Unit, onOpenQibla: () -> Unit, onOpenSettings: () -> Unit, onOpenProfile: () -> Unit = {}, onOpenCalendar: () -> Unit = {}) {
+fun HomeScreen(onOpenQuran: () -> Unit, onOpenAdhkar: () -> Unit, onOpenRamadan: () -> Unit, onOpenSettings: () -> Unit, onOpenProfile: () -> Unit = {}, onOpenCalendar: () -> Unit = {}) {
     var toolsOpen by remember { mutableStateOf(false) }
     val c = LocalMqColors.current
     val today = remember { LocalDate.now(Store.cityZone()) }
@@ -167,7 +167,7 @@ fun HomeScreen(onOpenQuran: () -> Unit, onOpenAdhkar: () -> Unit, onOpenQibla: (
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             QuickCard("القرآن", MqIcon.Book, Modifier.weight(1f), onOpenQuran)
             QuickCard("الأذكار", MqIcon.Sparkle, Modifier.weight(1f), onOpenAdhkar)
-            QuickCard("القبلة", MqIcon.Compass, Modifier.weight(1f), onOpenQibla)
+            if (Store.ramadanVisible()) QuickCard("رمضان", MqIcon.Moon, Modifier.weight(1f), onOpenRamadan)
         }
         Spacer(Modifier.height(16.dp))
 
@@ -222,7 +222,9 @@ fun HomeScreen(onOpenQuran: () -> Unit, onOpenAdhkar: () -> Unit, onOpenQibla: (
                 Spacer(Modifier.height(6.dp))
                 com.mstudio.mawaqit.ui.ListRow(MqIcon.Book, "القرآن", subtitle = "114 سورة وتلاوة", onClick = { toolsOpen = false; onOpenQuran() })
                 com.mstudio.mawaqit.ui.ListRow(MqIcon.Sparkle, "الأذكار", subtitle = "صباح ومساء وبعد الصلاة والنوم", onClick = { toolsOpen = false; onOpenAdhkar() })
-                com.mstudio.mawaqit.ui.ListRow(MqIcon.Compass, "القبلة", subtitle = "اتجاه الكعبة من موقعك", onClick = { toolsOpen = false; onOpenQibla() })
+                if (Store.ramadanVisible()) {
+                    com.mstudio.mawaqit.ui.ListRow(MqIcon.Moon, "رمضان", subtitle = "الإمساكية والورد والأذكار", onClick = { toolsOpen = false; onOpenRamadan() })
+                }
                 com.mstudio.mawaqit.ui.ListRow(MqIcon.Person, "الملف الشخصي", subtitle = "إحصاءاتك على الجهاز", onClick = { toolsOpen = false; onOpenProfile() })
                 com.mstudio.mawaqit.ui.ListRow(MqIcon.Gear, "الإعدادات", subtitle = "الحساب والتنبيهات والوضع", onClick = { toolsOpen = false; onOpenSettings() })
                 Spacer(Modifier.height(8.dp))
