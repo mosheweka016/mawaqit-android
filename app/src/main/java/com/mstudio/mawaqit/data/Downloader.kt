@@ -4,7 +4,10 @@ import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** Downloads whole surahs for one reciter so they play without a connection. */
@@ -22,8 +25,21 @@ object Downloader {
     var currentSurah by mutableStateOf(0)
         private set
     private var cancelFlag = false
+    /** The download belongs to the app, not to the screen that started it. */
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     fun cancel() { cancelFlag = true }
+
+    fun startAll(context: Context, reciter: Reciter, from: Int = 1, to: Int = 114) {
+        scope.launch { all(context, reciter, from, to) }
+    }
+
+    fun startOne(context: Context, reciter: Reciter, surah: Int, onDone: (Boolean) -> Unit = {}) {
+        scope.launch {
+            val ok = one(context, reciter, surah)
+            withContext(Dispatchers.Main) { onDone(ok) }
+        }
+    }
 
     suspend fun one(context: Context, reciter: Reciter, surah: Int): Boolean {
         val url = Reciters.surahUrl(reciter, surah) ?: return false

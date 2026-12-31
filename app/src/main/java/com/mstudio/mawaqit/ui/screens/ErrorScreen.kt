@@ -52,6 +52,5 @@ fun ErrorScreen(onRetry: () -> Unit, onOpenSettings: () -> Unit) {
         Spacer(Modifier.height(10.dp))
         SecondaryButton("افتح الإعدادات", onClick = onOpenSettings)
         Spacer(Modifier.height(16.dp))
-        Text("آخر حساب ناجح: النهاردة 9:12 ص", style = MqType.label, color = c.textTer)
     }
 }

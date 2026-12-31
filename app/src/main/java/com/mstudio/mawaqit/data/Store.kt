@@ -39,7 +39,9 @@ object Store {
 
     fun init(context: Context) {
         appContext = context.applicationContext
-        db = Db(appContext)
+        // One Db per process: receivers and the widget call init() on every alarm, and a new
+        // SQLiteOpenHelper each time left hundreds of them behind.
+        if (!::db.isInitialized) db = Db(appContext)
         prefs = appContext.getSharedPreferences("mawaqit", Context.MODE_PRIVATE)
         method = CalcMethod.values().firstOrNull { it.id == db.setting("method", "egypt") } ?: CalcMethod.EGYPT
         asr = AsrMethod.values().firstOrNull { it.id == db.setting("asr_method", "shafii") } ?: AsrMethod.SHAFII

@@ -16,10 +16,18 @@ data class Surah(
 }
 
 object QuranRepo {
+    @Volatile
     private var loaded: List<Surah>? = null
 
     fun all(context: Context): List<Surah> {
         loaded?.let { return it }
+        synchronized(this) {
+            loaded?.let { return it }
+            return load(context)
+        }
+    }
+
+    private fun load(context: Context): List<Surah> {
         val list = ArrayList<Surah>()
         try {
             context.assets.open("quran.txt").bufferedReader().useLines { lines ->

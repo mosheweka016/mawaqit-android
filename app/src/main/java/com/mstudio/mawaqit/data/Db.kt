@@ -255,8 +255,15 @@ class Db(context: Context) : SQLiteOpenHelper(context, "mawaqit.db", null, 5) {
         readableDatabase.rawQuery("SELECT COUNT(*) FROM bookmarks", null).use { if (it.moveToFirst()) it.getInt(0) else 0 }
 
     fun setReadingProgress(surah: Int, ayah: Int) {
-        writableDatabase.execSQL("INSERT INTO reading_progress (surah, ayah, updated_at) VALUES (?, ?, ?) ON CONFLICT(surah) DO UPDATE SET ayah = ?, updated_at = ?",
-            arrayOf(surah, ayah, LocalDate.now().toString(), ayah, LocalDate.now().toString()))
+        // REPLACE instead of ON CONFLICT ... DO UPDATE: the upsert syntax needs SQLite 3.24 (API 29)
+        // and minSdk here is 26, so it failed silently on Android 8 and 9.
+        val today = LocalDate.now().toString()
+        val cv = ContentValues().apply {
+            put("surah", surah)
+            put("ayah", ayah)
+            put("updated_at", today)
+        }
+        writableDatabase.insertWithOnConflict("reading_progress", null, cv, SQLiteDatabase.CONFLICT_REPLACE)
     }
 
     fun adhanEnabled(prayer: String, def: Boolean = true): Boolean =

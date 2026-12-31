@@ -111,7 +111,9 @@ fun AdhkarScreen(onOpenCategory: (String) -> Unit) {
             }
             return@Column
         }
-        val current = Adhkar.evening
+        // Evening adhkar from Asr (≈15:00) until Fajr, morning ones for the rest of the day.
+        val hour = java.time.LocalTime.now(Store.cityZone()).hour
+        val current = if (hour in 15..23 || hour < 4) Adhkar.evening else Adhkar.morning
         val done = remember(refresh) { Store.db.dhikrDoneToday(current.id, today) }
         MqCard(Modifier.fillMaxWidth(), onClick = { onOpenCategory(current.id) }) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {

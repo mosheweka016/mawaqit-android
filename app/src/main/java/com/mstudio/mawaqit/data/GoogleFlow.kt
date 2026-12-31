@@ -47,11 +47,15 @@ class GoogleFlow(
         onError(null)
         try {
             val account = GoogleDrive.signIn(act)
-            Store.setName(account.displayName)
-            Store.useGuest(false)
-            Store.setAccount(account.email)
             pendingAccount = account
-            pendingAction = { token -> syncBackup(token) }
+            // The account is only linked once Drive actually answered: a failed token used to leave
+            // "حساب جوجل" showing while the app was still signed out.
+            pendingAction = { token ->
+                Store.setName(account.displayName)
+                Store.useGuest(false)
+                Store.setAccount(account.email)
+                syncBackup(token)
+            }
             withToken(account)
         } catch (t: Throwable) {
             onBusy(false)

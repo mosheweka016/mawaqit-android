@@ -129,7 +129,6 @@ fun ReciterPickerScreen(onBack: () -> Unit, onPicked: () -> Unit) {
 fun DownloadsScreen(onBack: () -> Unit, onOpenReciters: () -> Unit) {
     val c = LocalMqColors.current
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
     var version by remember { mutableStateOf(0) }
     var confirmAll by remember { mutableStateOf(false) }
     var toast by remember { mutableStateOf<String?>(null) }
@@ -200,8 +199,7 @@ fun DownloadsScreen(onBack: () -> Unit, onOpenReciters: () -> Unit) {
                         })
                     } else {
                         Text("تنزيل", style = MqType.label, color = c.textSec, modifier = Modifier.clickable {
-                            scope.launch {
-                                val ok = Downloader.one(context, reciter, s)
+                            Downloader.startOne(context, reciter, s) { ok ->
                                 version += 1
                                 toast = if (ok) "اتحمّلت ${surah?.name ?: "السورة"}." else "التحميل فشل. جرّب تاني."
                             }
@@ -221,7 +219,7 @@ fun DownloadsScreen(onBack: () -> Unit, onOpenReciters: () -> Unit) {
             onConfirm = {
                 confirmAll = false
                 toast = null
-                scope.launch { Downloader.all(context, reciter) }
+                Downloader.startAll(context, reciter)
             }
         )
     }

@@ -8,9 +8,11 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.graphics.drawable.Icon
+import android.media.session.MediaSession
+import android.media.session.PlaybackState
 import android.os.Build
 import android.os.IBinder
-import androidx.core.app.NotificationCompat
 import com.mstudio.mawaqit.MainActivity
 import com.mstudio.mawaqit.R
 import com.mstudio.mawaqit.data.QuranPlayer
@@ -19,8 +21,8 @@ import com.mstudio.mawaqit.data.Reciters
 
 /**
  * Keeps recitation alive while the screen is off or the app is in the background, and gives the
- * user a notification with play/pause and stop. Without a foreground service Android is free to
- * kill the process the moment the app leaves the screen.
+ * user a notification with play/pause and stop. The MediaSession is what makes the buttons work
+ * from the lock screen, a headset and Bluetooth, and what Android 13+ uses to show the player.
  */
 class PlaybackService : Service() {
 
@@ -53,11 +55,30 @@ class PlaybackService : Service() {
         }
     }
 
+    private var session: MediaSession? = null
+
     override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onCreate() {
+        super.onCreate()
+        ensureSession()
+    }
+
+    override fun onDestroy() {
+        try {
+            session?.isActive = false
+            session?.release()
+        } catch (t: Throwable) {
+        }
+        session = null
+        super.onDestroy()
+    }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
-            ACTION_TOGGLE -> QuranPlayer.resumeOrPlay()
+            // One button that really toggles: it used to resume only, so the "pause" action in the
+            // notification did nothing while the recitation kept playing.
+            ACTION_TOGGLE -> if (QuranPlayer.playing) QuranPlayer.pause() else QuranPlayer.resumeOrPlay()
             ACTION_STOP -> {
                 QuranPlayer.stop()
                 stopSelf()
@@ -81,6 +102,62 @@ class PlaybackService : Service() {
         return START_STICKY
     }
 
+    private fun ensureSession() {
+        if (session != null) return
+        try {
+            val s = MediaSession(this, "MawaqitRecitation")
+            s.setCallback(object : MediaSession.Callback() {
+                override fun onPlay() {
+                    QuranPlayer.resumeOrPlay()
+                }
+
+                override fun onPause() {
+                    QuranPlayer.pause()
+                }
+
+                override fun onStop() {
+                    QuranPlayer.stop()
+                }
+
+                override fun onSkipToNext() {
+                    QuranPlayer.nextAyah()
+                }
+
+                override fun onSkipToPrevious() {
+                    QuranPlayer.prevAyah()
+                }
+            })
+            s.setFlags(MediaSession.FLAG_HANDLES_MEDIA_BUTTONS or MediaSession.FLAG_HANDLES_TRANSPORT_CONTROLS)
+            s.isActive = true
+            session = s
+        } catch (t: Throwable) {
+            session = null
+        }
+    }
+
+    private fun syncSession() {
+        ensureSession()
+        val s = session ?: return
+        try {
+            val state = when {
+                QuranPlayer.buffering -> PlaybackState.STATE_BUFFERING
+                QuranPlayer.playing -> PlaybackState.STATE_PLAYING
+                else -> PlaybackState.STATE_PAUSED
+            }
+            s.setPlaybackState(
+                PlaybackState.Builder()
+                    .setActions(
+                        PlaybackState.ACTION_PLAY or PlaybackState.ACTION_PAUSE or
+                            PlaybackState.ACTION_PLAY_PAUSE or PlaybackState.ACTION_STOP or
+                            PlaybackState.ACTION_SKIP_TO_NEXT or PlaybackState.ACTION_SKIP_TO_PREVIOUS
+                    )
+                    .setState(state, PlaybackState.PLAYBACK_POSITION_UNKNOWN, 1f)
+                    .build()
+            )
+        } catch (t: Throwable) {
+        }
+    }
+
     private fun ensureChannel() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
         val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
@@ -93,6 +170,7 @@ class PlaybackService : Service() {
 
     private fun build(): Notification {
         ensureChannel()
+        syncSession()
         val surahName = try {
             QuranRepo.surah(this, QuranPlayer.surah)?.name ?: "القرآن"
         } catch (t: Throwable) {
@@ -121,7 +199,14 @@ class PlaybackService : Service() {
             this, 2, Intent(this, PlaybackService::class.java).setAction(ACTION_STOP),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-        return NotificationCompat.Builder(this, CHANNEL)
+        val icon = Icon.createWithResource(this, R.drawable.ic_stat_adhan)
+        val toggleAction = Notification.Action.Builder(
+            icon, if (QuranPlayer.playing) "إيقاف مؤقت" else "تشغيل", toggle
+        ).build()
+        val closeAction = Notification.Action.Builder(icon, "إغلاق", close).build()
+        val style = Notification.MediaStyle().setShowActionsInCompactView(0, 1)
+        session?.let { style.setMediaSession(it.sessionToken) }
+        return Notification.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_stat_adhan)
             .setContentTitle("سورة $surahName")
             .setContentText(if (reciterName.isBlank()) state else "$state · $reciterName")
@@ -129,10 +214,10 @@ class PlaybackService : Service() {
             .setOngoing(QuranPlayer.playing)
             .setOnlyAlertOnce(true)
             .setShowWhen(false)
-            .setPriority(NotificationCompat.PRIORITY_LOW)
-            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-            .addAction(0, if (QuranPlayer.playing) "إيقاف مؤقت" else "تشغيل", toggle)
-            .addAction(0, "إغلاق", close)
+            .setVisibility(Notification.VISIBILITY_PUBLIC)
+            .setStyle(style)
+            .addAction(toggleAction)
+            .addAction(closeAction)
             .build()
     }
 }

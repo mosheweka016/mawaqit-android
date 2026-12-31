@@ -32,6 +32,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -57,6 +58,7 @@ import com.mstudio.mawaqit.ui.MqType
 import com.mstudio.mawaqit.ui.SheetScrim
 import com.mstudio.mawaqit.ui.TopBar
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -240,7 +242,6 @@ fun QuranReaderScreen(
 ) {
     val c = LocalMqColors.current
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
     var surah by remember { mutableStateOf<Surah?>(null) }
     var loading by remember { mutableStateOf(true) }
     var fontScale by remember { mutableStateOf(1.0f) }
@@ -266,8 +267,12 @@ fun QuranReaderScreen(
         loading = false
         downloaded = withContext(Dispatchers.IO) { Audio.isDownloaded(context, Store.reciterId, surahNumber) }
         if (s != null && s.pages.isNotEmpty()) {
+            // Only the page you actually landed on: counting every page of the surah made
+            // "صفحة قراءة" jump by 49 the moment البقرة was opened.
             val today = java.time.LocalDate.now().toString()
-            withContext(Dispatchers.IO) { runCatching { Store.db.markPages(today, s.pages) } }
+            val first = (if (startAyah > 0) startAyah else 1).coerceIn(1, s.ayahs.size.coerceAtLeast(1))
+            val page = s.pages.getOrNull(first - 1)
+            if (page != null) withContext(Dispatchers.IO) { runCatching { Store.db.markPages(today, listOf(page)) } }
         }
     }
 
@@ -278,6 +283,28 @@ fun QuranReaderScreen(
             val saved = withContext(Dispatchers.IO) { runCatching { Store.db.readingProgress(s.number) }.getOrNull() }
             if (saved != null && saved > 1 && saved <= s.ayahs.size) {
                 runCatching { listState.scrollToItem(saved - 1) }
+            }
+        }
+    }
+
+    // The stopping place is saved from the scroll position too, so reading without pressing play
+    // still remembers where you were and still counts the page you reached.
+    LaunchedEffect(loading, surah?.number) {
+        val s = surah
+        if (loading || s == null) return@LaunchedEffect
+        var first = true
+        snapshotFlow { listState.firstVisibleItemIndex }.collectLatest { idx ->
+            if (first) {
+                first = false
+                return@collectLatest
+            }
+            kotlinx.coroutines.delay(700)
+            val at = (idx + 1).coerceIn(1, s.ayahs.size.coerceAtLeast(1))
+            withContext(Dispatchers.IO) {
+                runCatching { Store.db.setReadingProgress(s.number, at) }
+                s.pages.getOrNull(at - 1)?.let { page ->
+                    runCatching { Store.db.markPages(java.time.LocalDate.now().toString(), listOf(page)) }
+                }
             }
         }
     }
@@ -320,9 +347,8 @@ fun QuranReaderScreen(
                         toast = "اتشال من الجهاز."
                     } else {
                         downloading = true
-                        scope.launch {
-                            val r = Reciters.byId(Store.reciterId)
-                            val ok = Downloader.one(context, r, surahNumber)
+                        val r = Reciters.byId(Store.reciterId)
+                        Downloader.startOne(context, r, surahNumber) { ok ->
                             downloading = false
                             downloaded = ok
                             toast = if (ok) "تم تحميل السورة — بتشتغل بدون نت." else "التحميل فشل. جرّب تاني."
@@ -388,7 +414,8 @@ fun QuranReaderScreen(
                                 }
                                 Spacer(Modifier.height(6.dp))
                                 Text(
-                                    if (tafsirLoading) "بنجيب التفسير…" else (tafsirText ?: ""),
+                                    if (tafsirLoading) "بنجيب التفسير…"
+                                    else (tafsirText?.takeIf { it.isNotBlank() } ?: "مفيش تفسير محفوظ للآية دي."),
                                     style = MqType.body.copy(fontSize = 14.sp, lineHeight = 24.sp),
                                     color = c.textSec
                                 )

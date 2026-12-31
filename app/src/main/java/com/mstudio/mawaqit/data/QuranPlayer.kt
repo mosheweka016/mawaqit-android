@@ -114,7 +114,8 @@ object QuranPlayer {
         error = null
         notice = null
         if (segmentEnd < a) clearSegment()
-        PlaybackService.start(c)
+        // The foreground service is started from onPrepared, once a player really exists. Starting it
+        // here and stopping it again on an instant failure is what Android 12+ punishes.
         val downloaded = Audio.isDownloaded(c, reciterId, s)
         val online = Audio.hasNetwork(c)
         if (reciter.tracksAyah && (online || !downloaded)) {
@@ -153,10 +154,10 @@ object QuranPlayer {
         if (playing) pause() else resume()
     }
 
-    /** Used by the playback notification. */
+    /** Used by the playback notification: the same one button plays and pauses. */
     fun resumeOrPlay() {
         if (player != null && surah > 0) {
-            if (!playing) resume()
+            if (playing) pause() else resume()
         } else if (surah > 0) {
             play(surah, if (ayah > 0) ayah else 1)
         }
@@ -228,7 +229,21 @@ object QuranPlayer {
         playing = false
         buffering = false
         mode = "idle"
+        ayah = 0
         abandonFocus()
+        // Free the last MediaPlayer too: leaving it holds a decoder, and the next tap would replay
+        // the last ayah instead of starting the surah again. Released on the next loop turn because
+        // this can be called from that player's own completion callback.
+        val last = player
+        player = null
+        if (last != null) {
+            runCatching { last.setOnCompletionListener(null) }
+            runCatching { last.setOnErrorListener(null) }
+            handler.post {
+                runCatching { last.stop() }
+                runCatching { last.release() }
+            }
+        }
         PlaybackService.stop(ctx)
     }
 
@@ -241,7 +256,6 @@ object QuranPlayer {
         mode = "ayah"
         ayah = a
         Log.w("QuranPlayer", "ayah $s:$a -> $url")
-        PlaybackService.update(ctx)
         start(url, { onAyahDone(s, a) }) { playSurahFile(s) }
     }
 
@@ -283,11 +297,13 @@ object QuranPlayer {
         buffering = true
         playing = false
         runCatching { p.setAudioAttributes(audioAttributes) }
+        // Keeps the CPU awake while reciting with the screen off (WAKE_LOCK is in the manifest).
+        ctx?.let { c -> runCatching { p.setWakeMode(c, android.os.PowerManager.PARTIAL_WAKE_LOCK) } }
         p.setOnPreparedListener {
             buffering = false
+            requestFocus()
             runCatching { it.start() }
             playing = true
-            requestFocus()
             PlaybackService.start(ctx)
         }
         p.setOnCompletionListener {
@@ -311,20 +327,29 @@ object QuranPlayer {
             }
             true
         }
-        try {
-            p.setDataSource(source)
-            p.prepareAsync()
-        } catch (t: Throwable) {
-            Log.w("QuranPlayer", "setDataSource failed: ${t.message}")
-            runCatching { p.release() }
-            player = null
-            buffering = false
-            playing = false
-            if (onFail != null) onFail() else {
-                error = "مش عارفين نشغّل التلاوة."
-                endPlayback()
+        // setDataSource on a URL does DNS + connect, so it must never run on the main thread.
+        Thread {
+            val failed = try {
+                p.setDataSource(source)
+                false
+            } catch (t: Throwable) {
+                Log.w("QuranPlayer", "setDataSource failed: ${t.message}")
+                true
             }
-        }
+            handler.post {
+                if (player !== p) return@post
+                if (failed || runCatching { p.prepareAsync() }.isFailure) {
+                    runCatching { p.release() }
+                    player = null
+                    buffering = false
+                    playing = false
+                    if (onFail != null) onFail() else {
+                        error = "مش عارفين نشغّل التلاوة."
+                        endPlayback()
+                    }
+                }
+            }
+        }.start()
     }
 
     private fun onAyahDone(s: Int, a: Int) {
@@ -415,7 +440,10 @@ object QuranPlayer {
     private fun onFocusChange(change: Int) {
         when (change) {
             AudioManager.AUDIOFOCUS_LOSS -> {
+                // The system took the focus away, so it has to be requested again on the next play.
                 resumeOnFocusGain = false
+                focusHeld = false
+                focusRequest = null
                 if (playing) pause()
             }
             AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> {
@@ -436,10 +464,11 @@ object QuranPlayer {
     }
 
     private fun abandonFocus() {
-        val req = focusRequest ?: return
+        val req = focusRequest
+        val held = focusHeld
         focusRequest = null
-        if (!focusHeld) return
         focusHeld = false
+        if (req == null || !held) return
         try {
             ctx?.getSystemService(AudioManager::class.java)?.abandonAudioFocusRequest(req)
         } catch (t: Throwable) {

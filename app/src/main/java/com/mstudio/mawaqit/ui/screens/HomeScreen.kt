@@ -54,11 +54,11 @@ import java.util.Locale
 fun HomeScreen(onOpenQuran: () -> Unit, onOpenAdhkar: () -> Unit, onOpenQibla: () -> Unit, onOpenSettings: () -> Unit, onOpenProfile: () -> Unit = {}, onOpenCalendar: () -> Unit = {}) {
     var toolsOpen by remember { mutableStateOf(false) }
     val c = LocalMqColors.current
-    val today = remember { LocalDate.now() }
-    var now by remember { mutableStateOf(LocalDateTime.now()) }
+    val today = remember { LocalDate.now(Store.cityZone()) }
+    var now by remember { mutableStateOf(Store.nowLocal()) }
     LaunchedEffect(Unit) {
         while (true) {
-            now = LocalDateTime.now()
+            now = Store.nowLocal()
             delay(1000)
         }
     }
@@ -76,7 +76,10 @@ fun HomeScreen(onOpenQuran: () -> Unit, onOpenAdhkar: () -> Unit, onOpenQibla: (
     val countdown = if (hh > 0) String.format(Locale.US, "%d:%02d:%02d", hh, mm, ss)
     else String.format(Locale.US, "%02d:%02d", mm, ss)
     val prevHour = set.ordered().lastOrNull { !it.second.isNaN() && it.second <= current }?.second ?: 0.0
-    val span = (nextHour - prevHour).let { if (it <= 0) 1.0 else it }
+    // After Isha the coming prayer is tomorrow's Fajr, so the window has to run to the end of the
+    // night instead of going negative (which left the ring empty all night).
+    val span = (if (nextDay != now.toLocalDate()) (24.0 - prevHour) + nextHour else nextHour - prevHour)
+        .let { if (it <= 0) 1.0 else it }
     val progress = (1.0 - (diffHours / span)).coerceIn(0.0, 1.0).toFloat()
     val minutesLeft = (diffHours * 60).toInt()
 
@@ -169,14 +172,16 @@ fun HomeScreen(onOpenQuran: () -> Unit, onOpenAdhkar: () -> Unit, onOpenQibla: (
         Spacer(Modifier.height(16.dp))
 
         val day = today.toString()
-        val cat = Adhkar.evening
+        // Evening adhkar from Asr (≈15:00) until Fajr, morning ones for the rest of the day.
+        val hour = now.hour
+        val cat = if (hour in 15..23 || hour < 4) Adhkar.evening else Adhkar.morning
         val done = remember(now.minute) { Store.db.dhikrDoneToday(cat.id, day) }
         MqCard(Modifier.fillMaxWidth(), onClick = onOpenAdhkar) {
             Column(Modifier.fillMaxWidth()) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     MqIc(MqIcon.Sparkle, 16.dp, c.gold)
                     Spacer(Modifier.width(8.dp))
-                    Text("أذكار المساء", style = MqType.cardTitle, color = c.textPri, modifier = Modifier.weight(1f))
+                    Text(cat.title, style = MqType.cardTitle, color = c.textPri, modifier = Modifier.weight(1f))
                     Text("$done من ${cat.count}", style = MqType.label, color = c.gold)
                 }
                 Spacer(Modifier.height(10.dp))

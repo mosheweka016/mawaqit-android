@@ -38,14 +38,16 @@ class MawaqitWidget : AppWidgetProvider() {
         val views = RemoteViews(context.packageName, R.layout.widget_mawaqit)
         try {
             Store.init(context)
-            val now = LocalDateTime.now()
-            val set = Store.todaySet(LocalDate.now())
+            val now = Store.nowLocal()
+            val set = Store.todaySet(LocalDate.now(Store.cityZone()))
             val next = Store.nextPrayer(now)
             val name = next.first
             val hour = next.second
             val time = if (hour.isNaN()) "--:--" else PrayerTimes.format12(hour)
             val minutes = if (hour.isNaN()) 0L else {
-                val target = now.toLocalDate().atStartOfDay().plusMinutes(Math.round(hour * 60))
+                // next.third is the day of the coming prayer: after Isha it is tomorrow, and
+                // using today's date here made the widget say "باقي 0 دقيقة" all night.
+                val target = next.third.atStartOfDay().plusMinutes(Math.round(hour * 60))
                 ChronoUnit.MINUTES.between(now, target).coerceAtLeast(0)
             }
             val left = when {

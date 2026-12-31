@@ -204,6 +204,33 @@ fun SettingsScreen(
                     "لو الإشعارات مش بتظهر: اتأكد إن إذن الإشعارات مفتوح للتطبيق من إعدادات أندرويد، واستثنيه من تحسين البطارية عشان التنبيه مييجيش متأخر.",
                     style = MqType.label, color = c.textTer, modifier = Modifier.padding(14.dp)
                 )
+                val notifBlocked = android.os.Build.VERSION.SDK_INT >= 33 &&
+                    androidx.core.content.ContextCompat.checkSelfPermission(
+                        appCtx, android.Manifest.permission.POST_NOTIFICATIONS
+                    ) != android.content.pm.PackageManager.PERMISSION_GRANTED
+                if (notifBlocked) {
+                    Sep()
+                    Row(
+                        Modifier.fillMaxWidth().clickable {
+                            try {
+                                appCtx.startActivity(
+                                    android.content.Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                                        .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, appCtx.packageName)
+                                        .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                                )
+                            } catch (t: Throwable) {
+                            }
+                        }.padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        MqIc(MqIcon.Alert, 16.dp, c.red)
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            "إذن الإشعارات مقفول، فالأذان مش هينبهك. دوس هنا وافتحه.",
+                            style = MqType.label, color = c.red
+                        )
+                    }
+                }
             }
         }
         Spacer(Modifier.height(16.dp))
@@ -389,7 +416,9 @@ private fun locateNow(ctx: android.content.Context, onDone: (Boolean, Double, Do
         for (provider in listOf(android.location.LocationManager.GPS_PROVIDER, android.location.LocationManager.NETWORK_PROVIDER)) {
             try {
                 val l = lm.getLastKnownLocation(provider)
-                if (l != null && (best == null || l.time > best!!.time)) best = l
+                // A fix from days ago is worse than no fix: it would move the times to another town.
+                val fresh = l != null && System.currentTimeMillis() - l.time < 10 * 60 * 1000L
+                if (l != null && fresh && (best == null || l.time > best!!.time)) best = l
             } catch (t: Throwable) {
             }
         }
