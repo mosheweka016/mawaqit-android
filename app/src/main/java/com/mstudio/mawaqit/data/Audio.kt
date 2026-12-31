@@ -9,34 +9,48 @@ import java.net.URL
 
 /** Recitation files kept on the device so a surah plays without a connection. */
 object Audio {
-    fun folder(context: Context): File = File(context.filesDir, "quran").apply { if (!exists()) mkdirs() }
+    fun root(context: Context): File = File(context.filesDir, "quran").apply { if (!exists()) mkdirs() }
 
-    fun file(context: Context, surah: Int): File = File(folder(context), "$surah.mp3")
+    fun folder(context: Context, reciterId: String): File =
+        File(root(context), reciterId).apply { if (!exists()) mkdirs() }
 
-    fun isDownloaded(context: Context, surah: Int): Boolean {
-        val f = file(context, surah)
+    fun file(context: Context, reciterId: String, surah: Int): File =
+        File(folder(context, reciterId), "$surah.mp3")
+
+    fun isDownloaded(context: Context, reciterId: String, surah: Int): Boolean {
+        val f = file(context, reciterId, surah)
         return f.exists() && f.length() > 50_000L
     }
 
-    fun downloadedCount(context: Context): Int = folder(context).listFiles()?.count { it.length() > 50_000L } ?: 0
+    fun count(context: Context, reciterId: String): Int =
+        folder(context, reciterId).listFiles()?.count { it.name.endsWith(".mp3") && it.length() > 50_000L } ?: 0
 
-    fun delete(context: Context, surah: Int) {
-        try { file(context, surah).delete() } catch (t: Throwable) {}
+    fun sizeBytes(context: Context, reciterId: String): Long =
+        folder(context, reciterId).listFiles()?.filter { it.name.endsWith(".mp3") }?.sumOf { it.length() } ?: 0L
+
+    fun delete(context: Context, reciterId: String, surah: Int) {
+        try { file(context, reciterId, surah).delete() } catch (t: Throwable) {}
+    }
+
+    fun deleteAll(context: Context, reciterId: String) {
+        try { folder(context, reciterId).listFiles()?.forEach { it.delete() } } catch (t: Throwable) {}
     }
 
     /** Downloads one surah; returns true when the file is ready to play offline. */
-    suspend fun download(context: Context, surah: Int, sources: List<String>): Boolean = withContext(Dispatchers.IO) {
-        for (url in sources) {
-            val target = file(context, surah)
-            val temp = File(folder(context), "$surah.part")
+    suspend fun download(context: Context, reciterId: String, surah: Int, url: String): Boolean =
+        withContext(Dispatchers.IO) {
+            val target = file(context, reciterId, surah)
+            if (target.exists() && target.length() > 50_000L) return@withContext true
+            val temp = File(folder(context, reciterId), "$surah.part")
             try {
                 val conn = URL(url).openConnection() as HttpURLConnection
                 conn.connectTimeout = 15000
-                conn.readTimeout = 30000
+                conn.readTimeout = 40000
                 conn.instanceFollowRedirects = true
+                conn.setRequestProperty("User-Agent", "Mawaqit/1.8")
                 if (conn.responseCode !in 200..299) {
                     conn.disconnect()
-                    continue
+                    return@withContext false
                 }
                 conn.inputStream.use { input ->
                     temp.outputStream().use { output -> input.copyTo(output) }
@@ -44,13 +58,13 @@ object Audio {
                 conn.disconnect()
                 if (temp.length() > 50_000L) {
                     if (target.exists()) target.delete()
-                    if (temp.renameTo(target)) return@withContext true
+                    return@withContext temp.renameTo(target)
                 }
                 temp.delete()
+                false
             } catch (t: Throwable) {
                 try { temp.delete() } catch (t2: Throwable) {}
+                false
             }
         }
-        false
-    }
 }

@@ -53,6 +53,10 @@ import com.mstudio.mawaqit.ui.screens.LoginScreen
 import com.mstudio.mawaqit.ui.screens.ProfileScreen
 import com.mstudio.mawaqit.ui.screens.QiblaScreen
 import com.mstudio.mawaqit.ui.screens.QuranReaderScreen
+import com.mstudio.mawaqit.ui.screens.ReciterPickerScreen
+import com.mstudio.mawaqit.ui.screens.DownloadsScreen
+import com.mstudio.mawaqit.ui.screens.FavoritesScreen
+import com.mstudio.mawaqit.ui.screens.NowPlayingBar
 import com.mstudio.mawaqit.ui.screens.QuranScreen
 import com.mstudio.mawaqit.ui.screens.SettingsScreen
 
@@ -89,6 +93,7 @@ fun AppRoot(startEntered: Boolean, googleReady: Boolean) {
     LaunchedEffect(Unit) {
         RemoteConfig.loadCached(appContext)
         RemoteConfig.refresh(appContext)
+        com.mstudio.mawaqit.data.QuranPlayer.init(appContext)
     }
 
     val flow = remember {
@@ -184,9 +189,13 @@ fun AppRoot(startEntered: Boolean, googleReady: Boolean) {
                                 accountBusy = googleBusy,
                                 accountMessage = accountMsg,
                                 onPrivacy = { route = "privacy" },
-                                onTerms = { route = "terms" }
+                                onTerms = { route = "terms" },
+                                onOpenReciters = { route = "reciters" }
                             )
-                            route == "reader" -> QuranReaderScreen(surahNumber = routeArg, startAyah = routeAyah, onBack = { route = null })
+                            route == "reader" -> QuranReaderScreen(surahNumber = routeArg, startAyah = routeAyah, onBack = { route = null }, onOpenReciters = { route = "reciters" })
+                            route == "reciters" -> ReciterPickerScreen(onBack = { route = null }, onPicked = { route = null })
+                            route == "downloads" -> DownloadsScreen(onBack = { route = null }, onOpenReciters = { route = "reciters" })
+                            route == "favorites" -> FavoritesScreen(onBack = { route = null }, onOpen = { n, a -> routeArg = n; routeAyah = a; route = "reader" })
                             route == "bookmarks" -> BookmarksScreen(onBack = { route = null }, onOpen = { n, a -> routeArg = n; routeAyah = a; route = "reader" })
                             route == "calendar" -> HijriCalendarScreen(onBack = { route = null })
                             route == "privacy" -> PrivacyPolicyScreen(onBack = { route = null })
@@ -204,11 +213,23 @@ fun AppRoot(startEntered: Boolean, googleReady: Boolean) {
                                     onOpenCalendar = { route = "calendar" }
                                 ) }
                                 1 -> Scrollable { QiblaScreen() }
-                                2 -> QuranScreen(onOpenSurah = { n, a -> routeArg = n; routeAyah = a; route = "reader" })
+                                2 -> QuranScreen(
+                                    onOpenSurah = { n, a -> routeArg = n; routeAyah = a; route = "reader" },
+                                    onOpenReciters = { route = "reciters" },
+                                    onOpenDownloads = { route = "downloads" },
+                                    onOpenFavorites = { route = "favorites" }
+                                )
                                 3 -> Scrollable { AdhkarScreen(onOpenCategory = { id -> routeArg = if (id == "evening") 1 else 0; route = "adhkar" }) }
                                 else -> Scrollable { ProfileScreen(onOpenSettings = { route = "settings" }, onOpenBookmarks = { route = "bookmarks" }) }
                             }
                         }
+                    }
+                    if (route != "reader" && com.mstudio.mawaqit.data.QuranPlayer.surah > 0) {
+                        NowPlayingBar(onOpen = {
+                            routeArg = com.mstudio.mawaqit.data.QuranPlayer.surah
+                            routeAyah = if (com.mstudio.mawaqit.data.QuranPlayer.ayah > 0) com.mstudio.mawaqit.data.QuranPlayer.ayah else 1
+                            route = "reader"
+                        })
                     }
                     BottomBar(tabs = tabs, selected = tab, onSelect = { tab = it; route = null })
                 }

@@ -58,6 +58,7 @@ fun SettingsScreen(
     onRestoreDrive: () -> Unit = {},
     onPrivacy: () -> Unit = {},
     onTerms: () -> Unit = {},
+    onOpenReciters: () -> Unit = {},
     accountBusy: Boolean = false,
     accountMessage: String? = null
 ) {
@@ -175,7 +176,17 @@ fun SettingsScreen(
                 Sep()
                 ListRow(MqIcon.Clock, "تنبيه قبل الأذان", value = "${Store.preAdhanMinutes} دقائق", onClick = { showPre = true })
                 Sep()
-                ListRow(MqIcon.Moon, "صوت الأذان", value = soundLabel(Store.adhanSound), onClick = { showSound = true })
+                ListRow(MqIcon.Moon, "المؤذن وصوت الأذان", value = soundLabel(Store.adhanSound), onClick = { showSound = true })
+                Sep()
+                ListRow(MqIcon.Play, "القارئ الافتراضي", value = com.mstudio.mawaqit.data.Reciters.byId(Store.reciterId).name, onClick = onOpenReciters)
+                Sep()
+                Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("التفسير جنب الآية", style = MqType.body, color = c.textPri)
+                        Text("يعرض التفسير الميسر تحت الآية اللي بتقراها", style = MqType.label, color = c.textTer)
+                    }
+                    MqSwitch(Store.inlineTafsir) { Store.setInlineTafsir(it) }
+                }
                 Sep()
                 Text(
                     "لو الإشعارات مش بتظهر: اتأكد إن إذن الإشعارات مفتوح للتطبيق من إعدادات أندرويد، واستثنيه من تحسين البطارية عشان التنبيه مييجيش متأخر.",
@@ -304,7 +315,7 @@ fun SettingsScreen(
         )
     }
     if (showSound) {
-        val sounds = listOf("adhan", "alt1", "alt2")
+        val sounds = listOf("harak", "adhan", "alt1", "alt2")
         ChoiceSheet("صوت الأذان", sounds.map { soundLabel(it) }, sounds.indexOf(Store.adhanSound).coerceAtLeast(0), { showSound = false }) { i ->
             Store.updateAdhanSound(sounds[i])
             showSound = false
@@ -312,6 +323,7 @@ fun SettingsScreen(
                 val res = when (sounds[i]) {
                     "alt1" -> com.mstudio.mawaqit.R.raw.adhan_alt1
                     "alt2" -> com.mstudio.mawaqit.R.raw.adhan_alt2
+                    "harak" -> com.mstudio.mawaqit.R.raw.muezzin_harak
                     else -> com.mstudio.mawaqit.R.raw.adhan
                 }
                 val p = android.media.MediaPlayer.create(ctx, res)
@@ -346,9 +358,10 @@ fun SettingsScreen(
 }
 
 private fun soundLabel(key: String): String = when (key) {
-    "alt1" -> "صوت بديل ١ · اضغط للتغيير"
-    "alt2" -> "صوت بديل ٢ · اضغط للتغيير"
-    else -> "الصوت الأساسي · اضغط للتغيير"
+    "alt1" -> "أذان مكة · اضغط للتغيير"
+    "alt2" -> "أذان المدينة · اضغط للتغيير"
+    "harak" -> "مؤذن مصري — عبد الناصر حرك"
+    else -> "الأذان الأساسي · اضغط للتغيير"
 }
 
 /** Reads the device location once: last known fix first, otherwise a single fresh update with a timeout. */

@@ -41,15 +41,38 @@ object QuranRepo {
 
     fun surah(context: Context, number: Int): Surah? = all(context).firstOrNull { it.number == number }
 
-    /** Simple in-memory search across surah names and ayah text. */
+    /** Strips diacritics and unifies letter shapes so a plain-typed word matches the mushaf text. */
+    fun normalize(text: String): String {
+        val sb = StringBuilder(text.length)
+        for (ch in text) {
+            val code = ch.code
+            val skip = (code in 0x064B..0x065F) || code == 0x0670 || code == 0x0640 ||
+                (code in 0x06D6..0x06ED) || code == 0x0610 || (code in 0x0612..0x061A)
+            if (skip) continue
+            val out = when (ch) {
+                'أ', 'إ', 'آ', 'ٱ', 'ا' -> 'ا'
+                'ى', 'ي' -> 'ي'
+                'ؤ' -> 'و'
+                'ئ' -> 'ي'
+                'ة' -> 'ه'
+                'ء' -> 'ء'
+                else -> ch
+            }
+            sb.append(out)
+        }
+        return sb.toString()
+    }
+
+    /** Search by a word or phrase anywhere in the mushaf; returns surah + ayah pairs. */
     fun search(context: Context, query: String, limit: Int = 40): List<Pair<Surah, Int>> {
-        val q = query.trim()
-        if (q.length < 2) return emptyList()
+        val raw = query.trim()
+        if (raw.length < 2) return emptyList()
+        val q = normalize(raw)
         val out = ArrayList<Pair<Surah, Int>>()
         for (s in all(context)) {
-            if (s.name.contains(q)) out.add(s to 0)
+            if (s.name.contains(raw) || normalize(s.name).contains(q)) out.add(s to 0)
             s.ayahs.forEachIndexed { i, a ->
-                if (out.size < limit && a.contains(q)) out.add(s to (i + 1))
+                if (out.size < limit && normalize(a).contains(q)) out.add(s to (i + 1))
             }
             if (out.size >= limit) break
         }

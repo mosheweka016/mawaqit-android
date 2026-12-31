@@ -1,9 +1,10 @@
 package com.mstudio.mawaqit.ui.screens
 
-import android.media.MediaPlayer
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,41 +20,45 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.mstudio.mawaqit.data.Audio
+import com.mstudio.mawaqit.data.Downloader
+import com.mstudio.mawaqit.data.QuranPlayer
 import com.mstudio.mawaqit.data.QuranRepo
-import com.mstudio.mawaqit.data.Surah
+import com.mstudio.mawaqit.data.Reciters
 import com.mstudio.mawaqit.data.Store
+import com.mstudio.mawaqit.data.Surah
 import com.mstudio.mawaqit.ui.LocalMqColors
 import com.mstudio.mawaqit.ui.MqCard
 import com.mstudio.mawaqit.ui.MqDims
 import com.mstudio.mawaqit.ui.MqIc
 import com.mstudio.mawaqit.ui.MqIcon
 import com.mstudio.mawaqit.ui.MqType
-import com.mstudio.mawaqit.ui.ProgressBar
+import com.mstudio.mawaqit.ui.SheetScrim
 import com.mstudio.mawaqit.ui.TopBar
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.time.LocalDate
-import androidx.compose.ui.graphics.SolidColor
 
 private fun arabicNumeral(n: Int): String {
     val digits = charArrayOf('٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩')
@@ -61,7 +66,12 @@ private fun arabicNumeral(n: Int): String {
 }
 
 @Composable
-fun QuranScreen(onOpenSurah: (Int, Int) -> Unit) {
+fun QuranScreen(
+    onOpenSurah: (Int, Int) -> Unit,
+    onOpenReciters: () -> Unit,
+    onOpenDownloads: () -> Unit,
+    onOpenFavorites: () -> Unit
+) {
     val c = LocalMqColors.current
     val context = LocalContext.current
     var surahs by remember { mutableStateOf<List<Surah>>(emptyList()) }
@@ -69,6 +79,7 @@ fun QuranScreen(onOpenSurah: (Int, Int) -> Unit) {
     var query by remember { mutableStateOf("") }
     var showSearch by remember { mutableStateOf(false) }
     var results by remember { mutableStateOf<List<Pair<Surah, Int>>>(emptyList()) }
+    val reciter = Reciters.byId(Store.reciterId)
 
     LaunchedEffect(Unit) {
         val list = withContext(Dispatchers.IO) { QuranRepo.all(context) }
@@ -77,13 +88,13 @@ fun QuranScreen(onOpenSurah: (Int, Int) -> Unit) {
     }
     LaunchedEffect(query) {
         results = if (query.trim().length < 2) emptyList()
-        else withContext(Dispatchers.IO) { QuranRepo.search(context, query, 30) }
+        else withContext(Dispatchers.IO) { QuranRepo.search(context, query, 60) }
     }
 
     Column(Modifier.fillMaxSize().padding(horizontal = MqDims.margin)) {
         TopBar(title = "القرآن") {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Box(Modifier.size(40.dp).clip(RoundedCornerShape(14.dp)).background(c.surface).border(1.dp, c.border, RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(40.dp).clip(RoundedCornerShape(14.dp)).background(c.surface).border(1.dp, c.border, RoundedCornerShape(14.dp)).clickable { onOpenFavorites() }, contentAlignment = Alignment.Center) {
                     MqIc(MqIcon.Bookmark, 18.dp, c.textSec)
                 }
                 Box(Modifier.size(40.dp).clip(RoundedCornerShape(14.dp)).background(c.surface).border(1.dp, if (showSearch) c.gold.copy(alpha = 0.5f) else c.border, RoundedCornerShape(14.dp)).clickable { showSearch = !showSearch }, contentAlignment = Alignment.Center) {
@@ -101,6 +112,27 @@ fun QuranScreen(onOpenSurah: (Int, Int) -> Unit) {
             ErrorInline()
             return@Column
         }
+
+        if (!showSearch) {
+            MqCard(Modifier.fillMaxWidth().padding(bottom = 10.dp), onClick = { onOpenReciters() }) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(42.dp).clip(RoundedCornerShape(14.dp)).background(c.gold.copy(alpha = 0.12f)), contentAlignment = Alignment.Center) {
+                        MqIc(MqIcon.Play, 18.dp, c.gold)
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text("القارئ", style = MqType.label, color = c.textTer)
+                        Text(reciter.label, style = MqType.cardTitle, color = c.textPri, maxLines = 1)
+                    }
+                    Text("تغيير", style = MqType.label, color = c.gold)
+                }
+            }
+            Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                LibraryChip("التحميلات", MqIcon.Download, Modifier.weight(1f)) { onOpenDownloads() }
+                LibraryChip("المفضلة والقوائم", MqIcon.Bookmark, Modifier.weight(1f)) { onOpenFavorites() }
+            }
+        }
+
         if (showSearch) {
             Row(
                 Modifier.fillMaxWidth().height(48.dp).clip(RoundedCornerShape(14.dp))
@@ -174,6 +206,20 @@ fun QuranScreen(onOpenSurah: (Int, Int) -> Unit) {
 }
 
 @Composable
+private fun LibraryChip(label: String, icon: MqIcon, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val c = LocalMqColors.current
+    Row(
+        modifier.height(46.dp).clip(RoundedCornerShape(14.dp)).background(c.surface)
+            .border(1.dp, c.border, RoundedCornerShape(14.dp)).clickable { onClick() },
+        horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically
+    ) {
+        MqIc(icon, 16.dp, c.textSec)
+        Spacer(Modifier.width(6.dp))
+        Text(label, style = MqType.label.copy(fontSize = 12.sp), color = c.textSec)
+    }
+}
+
+@Composable
 private fun ErrorInline() {
     val c = LocalMqColors.current
     Column(Modifier.fillMaxWidth().padding(top = 40.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -184,35 +230,42 @@ private fun ErrorInline() {
     }
 }
 
-/** Whole-surah recitation sources, tried in order until one plays. */
-private fun recitationSources(surah: Int): List<String> {
-    val three = surah.toString().padStart(3, '0')
-    return listOf(
-        "https://download.quranicaudio.com/quran/mishaari_raashid_al_3afaasee/$three.mp3",
-        "https://cdn.islamic.network/quran/audio-surah/128/ar.alafasy/$surah.mp3",
-        "https://everyayah.com/data/Alafasy_128kbps/${three}001.mp3"
-    )
-}
-
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun QuranReaderScreen(surahNumber: Int, startAyah: Int = 0, onBack: () -> Unit) {
+fun QuranReaderScreen(
+    surahNumber: Int,
+    startAyah: Int = 0,
+    onBack: () -> Unit,
+    onOpenReciters: () -> Unit = {}
+) {
     val c = LocalMqColors.current
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     var surah by remember { mutableStateOf<Surah?>(null) }
     var loading by remember { mutableStateOf(true) }
-    var playing by remember { mutableStateOf(false) }
-    var buffering by remember { mutableStateOf(false) }
-    var player by remember { mutableStateOf<MediaPlayer?>(null) }
-    var error by remember { mutableStateOf<String?>(null) }
-    var saved by remember { mutableStateOf(false) }
     var fontScale by remember { mutableStateOf(1.0f) }
     var tafsirAyah by remember { mutableStateOf(0) }
     var tafsirText by remember { mutableStateOf<String?>(null) }
     var tafsirLoading by remember { mutableStateOf(false) }
-    var downloading by remember { mutableStateOf(false) }
+    var sheetAyah by remember { mutableStateOf(0) }
+    var showRepeat by remember { mutableStateOf(false) }
+    var showSleep by remember { mutableStateOf(false) }
+    var showPlaylists by remember { mutableStateOf(false) }
+    var newListName by remember { mutableStateOf("") }
     var downloaded by remember { mutableStateOf(false) }
-    var downloadMsg by remember { mutableStateOf<String?>(null) }
-    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var downloading by remember { mutableStateOf(false) }
+    var toast by remember { mutableStateOf<String?>(null) }
+    var favVersion by remember { mutableStateOf(0) }
+    val listState = rememberLazyListState()
+
+    LaunchedEffect(Unit) { QuranPlayer.init(context) }
+
+    LaunchedEffect(surahNumber) {
+        val s = withContext(Dispatchers.IO) { QuranRepo.surah(context, surahNumber) }
+        surah = s
+        loading = false
+        downloaded = withContext(Dispatchers.IO) { Audio.isDownloaded(context, Store.reciterId, surahNumber) }
+    }
 
     LaunchedEffect(tafsirAyah) {
         val s = surah
@@ -223,151 +276,46 @@ fun QuranReaderScreen(surahNumber: Int, startAyah: Int = 0, onBack: () -> Unit) 
         }
     }
 
-    LaunchedEffect(surahNumber) {
-        val s = withContext(Dispatchers.IO) { QuranRepo.surah(context, surahNumber) }
-        surah = s
-        loading = false
-        downloaded = withContext(Dispatchers.IO) { com.mstudio.mawaqit.data.Audio.isDownloaded(context, surahNumber) }
-    }
-
-    DisposableEffect(Unit) {
-        onDispose { runCatching { player?.release() }; player = null }
-    }
-
-    fun releasePlayer() {
-        runCatching { player?.release() }
-        player = null
-        playing = false
-        buffering = false
-    }
-
-    fun playFrom(sources: List<String>, index: Int = 0) {
-        if (index >= sources.size) {
-            buffering = false
-            error = "مفيش نت أو المصدر مش متاح. جرّب تاني بعد شوية."
-            return
-        }
-        val url = sources[index]
-        val p = MediaPlayer()
-        player = p
-        buffering = true
-        error = null
-        p.setOnPreparedListener {
-            buffering = false
-            it.start()
-            playing = true
-        }
-        p.setOnCompletionListener {
-            playing = false
-            buffering = false
-        }
-        p.setOnErrorListener { mp, _, _ ->
-            runCatching { mp.reset() }
-            if (player === mp) {
-                player = null
-                runCatching { mp.release() }
-                playFrom(sources, index + 1)
-            }
-            true
-        }
-        try {
-            p.setDataSource(url)
-            p.prepareAsync()
-        } catch (t: Throwable) {
-            runCatching { p.release() }
-            player = null
-            playFrom(sources, index + 1)
+    LaunchedEffect(QuranPlayer.surah, QuranPlayer.ayah) {
+        if (QuranPlayer.surah == surahNumber && QuranPlayer.ayah > 1) {
+            runCatching { listState.animateScrollToItem(QuranPlayer.ayah - 1) }
         }
     }
 
-    fun playLocal(path: String) {
-        try {
-            val p = MediaPlayer()
-            player = p
-            buffering = true
-            error = null
-            p.setOnPreparedListener { buffering = false; it.start(); playing = true }
-            p.setOnCompletionListener { playing = false; buffering = false }
-            p.setOnErrorListener { mp, _, _ ->
-                runCatching { mp.release() }
-                player = null
-                buffering = false
-                playing = false
-                error = "مش عارفين نشغل الملف المحفوظ. جرّب تنزّله تاني."
-                true
-            }
-            p.setDataSource(path)
-            p.prepareAsync()
-        } catch (t: Throwable) {
-            error = "مش عارفين نشغل الملف المحفوظ."
-            buffering = false
-        }
-    }
-
-    val listState = rememberLazyListState()
-    LaunchedEffect(surah?.number, startAyah) {
-        val s = surah ?: return@LaunchedEffect
-        if (startAyah > 1) listState.scrollToItem((startAyah - 1).coerceIn(0, (s.ayahs.size - 1).coerceAtLeast(0)))
-    }
-    LaunchedEffect(surah?.number) {
-        snapshotFlow { listState.firstVisibleItemIndex }.collect { idx ->
-            val s = surah ?: return@collect
-            val ayahIndex = idx.coerceIn(0, (s.ayahs.size - 1).coerceAtLeast(0))
-            val page = s.pages.getOrNull(ayahIndex)
-            withContext(Dispatchers.IO) {
-                if (page != null) Store.db.markPages(LocalDate.now().toString(), listOf(page))
-                Store.db.setReadingProgress(s.number, ayahIndex + 1)
-            }
-        }
-    }
-
-    fun toggle() {
-        val s = surah ?: return
-        val p = player
-        if (p != null) {
-            if (playing) { runCatching { p.pause() }; playing = false }
-            else { runCatching { p.start() }; playing = true }
-            return
-        }
-        val local = com.mstudio.mawaqit.data.Audio.file(context, s.number)
-        if (local.exists() && local.length() > 50_000L) {
-            playLocal(local.absolutePath)
-        } else {
-            playFrom(recitationSources(s.number))
-        }
+    LaunchedEffect(startAyah) {
+        if (startAyah > 1) runCatching { listState.scrollToItem((startAyah - 1).coerceAtLeast(0)) }
     }
 
     Column(Modifier.fillMaxSize().padding(horizontal = MqDims.margin)) {
         TopBar(title = surah?.name ?: "القرآن") {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Box(Modifier.size(40.dp).clip(RoundedCornerShape(14.dp)).background(c.surface).border(1.dp, if (downloaded) c.gold.copy(alpha = 0.6f) else c.border, RoundedCornerShape(14.dp)).clickable {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Box(Modifier.size(38.dp).clip(RoundedCornerShape(13.dp)).background(c.surface).border(1.dp, if (downloaded) c.gold.copy(alpha = 0.6f) else c.border, RoundedCornerShape(13.dp)).clickable {
                     if (downloading) return@clickable
-                    val s = surah ?: return@clickable
                     if (downloaded) {
-                        com.mstudio.mawaqit.data.Audio.delete(context, s.number)
+                        Audio.delete(context, Store.reciterId, surahNumber)
                         downloaded = false
-                        downloadMsg = "اتشال الملف من الجهاز."
+                        toast = "اتشال من الجهاز."
                     } else {
                         downloading = true
-                        downloadMsg = null
                         scope.launch {
-                            val ok = com.mstudio.mawaqit.data.Audio.download(context, s.number, recitationSources(s.number))
+                            val r = Reciters.byId(Store.reciterId)
+                            val ok = Downloader.one(context, r, surahNumber)
                             downloading = false
                             downloaded = ok
-                            downloadMsg = if (ok) "تم تحميل السورة — هتشتغل بدون نت." else "التحميل فشل. جرّب تاني."
+                            toast = if (ok) "تم تحميل السورة — بتشتغل بدون نت." else "التحميل فشل. جرّب تاني."
                         }
                     }
                 }, contentAlignment = Alignment.Center) {
-                    MqIc(if (downloaded) MqIcon.Download else MqIcon.Download, 18.dp, if (downloaded) c.gold else c.textSec)
+                    MqIc(MqIcon.Download, 17.dp, if (downloaded) c.gold else c.textSec)
                 }
-                Box(Modifier.size(40.dp).clip(RoundedCornerShape(14.dp)).background(c.surface).border(1.dp, c.border, RoundedCornerShape(14.dp)).clickable { fontScale = (fontScale - 0.1f).coerceAtLeast(0.8f) }, contentAlignment = Alignment.Center) {
-                    MqIc(MqIcon.Minus, 18.dp, c.textSec)
+                Box(Modifier.size(38.dp).clip(RoundedCornerShape(13.dp)).background(c.surface).border(1.dp, c.border, RoundedCornerShape(13.dp)).clickable { fontScale = (fontScale - 0.1f).coerceAtLeast(0.8f) }, contentAlignment = Alignment.Center) {
+                    MqIc(MqIcon.Minus, 17.dp, c.textSec)
                 }
-                Box(Modifier.size(40.dp).clip(RoundedCornerShape(14.dp)).background(c.surface).border(1.dp, c.border, RoundedCornerShape(14.dp)).clickable { fontScale = (fontScale + 0.1f).coerceAtMost(1.5f) }, contentAlignment = Alignment.Center) {
-                    MqIc(MqIcon.Plus, 18.dp, c.textSec)
+                Box(Modifier.size(38.dp).clip(RoundedCornerShape(13.dp)).background(c.surface).border(1.dp, c.border, RoundedCornerShape(13.dp)).clickable { fontScale = (fontScale + 0.1f).coerceAtMost(1.5f) }, contentAlignment = Alignment.Center) {
+                    MqIc(MqIcon.Plus, 17.dp, c.textSec)
                 }
-                Box(Modifier.size(40.dp).clip(RoundedCornerShape(14.dp)).background(c.surface).border(1.dp, c.border, RoundedCornerShape(14.dp)).clickable { onBack() }, contentAlignment = Alignment.Center) {
-                    MqIc(MqIcon.Back, 18.dp, c.textPri)
+                Box(Modifier.size(38.dp).clip(RoundedCornerShape(13.dp)).background(c.surface).border(1.dp, c.border, RoundedCornerShape(13.dp)).clickable { onBack() }, contentAlignment = Alignment.Center) {
+                    MqIc(MqIcon.Back, 17.dp, c.textPri)
                 }
             }
         }
@@ -383,127 +331,346 @@ fun QuranReaderScreen(surahNumber: Int, startAyah: Int = 0, onBack: () -> Unit) 
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text("${s.revelation} · ${s.ayahs.size} آية", style = MqType.helper, color = c.textSec)
             Spacer(Modifier.weight(1f))
-            Text("الصفحة ${s.firstPage} · الجزء ${s.firstJuz}", style = MqType.label, color = c.gold)
+            Text(Reciters.byId(Store.reciterId).name, style = MqType.label, color = c.gold, modifier = Modifier.clickable { onOpenReciters() })
         }
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(8.dp))
 
         LazyColumn(Modifier.fillMaxWidth().weight(1f), state = listState) {
             items(s.ayahs.size) { i ->
-                Text(
-                    s.ayahs[i] + " ﴿" + arabicNumeral(i + 1) + "﴾",
-                    style = MqType.verse.copy(fontSize = (23 * fontScale).sp, lineHeight = (47 * fontScale).sp),
-                    color = c.textPri, textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp).clickable { tafsirAyah = i + 1 }
-                )
-            }
-            item {
-                Spacer(Modifier.height(12.dp))
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ReaderAction("حفظ", MqIcon.Bookmark, Modifier.weight(1f)) {
-                        saved = Store.db.toggleBookmark(s.number, 1)
-                    }
-                    ReaderAction("مشاركة", MqIcon.Share, Modifier.weight(1f)) {
-                        val text = s.ayahs.take(3).joinToString(" ") + " — " + s.name
-                        val intent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
-                            type = "text/plain"; putExtra(android.content.Intent.EXTRA_TEXT, text)
-                        }
-                        context.startActivity(android.content.Intent.createChooser(intent, "مشاركة"))
-                    }
-                    ReaderAction("التلاوة", if (playing) MqIcon.Pause else MqIcon.Play, Modifier.weight(1f)) { toggle() }
-                }
-                Spacer(Modifier.height(12.dp))
-                MqCard(Modifier.fillMaxWidth()) {
-                    Column(Modifier.fillMaxWidth()) {
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Box(Modifier.size(46.dp).clip(CircleShape).background(if (c.isDark) c.gold else c.green).clickable { toggle() }, contentAlignment = Alignment.Center) {
-                                MqIc(if (playing) MqIcon.Pause else MqIcon.Play, 20.dp, if (c.isDark) androidx.compose.ui.graphics.Color(0xFF1A1409) else androidx.compose.ui.graphics.Color.White)
-                            }
-                            Spacer(Modifier.width(12.dp))
-                            Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
-                                Text("مشاري راشد العفاسي", style = MqType.body, color = c.textPri)
-                                Text(
-                                    when {
-                                        downloading -> "بنزّل السورة…"
-                                        buffering -> "بيحمّل التلاوة…"
-                                        playing -> "بيشتغل الآن"
-                                        downloaded -> "محفوظة على الجهاز · بتشتغل بدون نت"
-                                        else -> "تلاوة السورة كاملة · اضغط ⬇ لحفظها"
-                                    },
-                                    style = MqType.label, color = c.textSec
-                                )
-                                if (downloadMsg != null) {
-                                    Text(downloadMsg!!, style = MqType.label, color = c.gold)
+                val ayahNo = i + 1
+                val isPlaying = QuranPlayer.surah == s.number && QuranPlayer.ayah == ayahNo
+                val isFav = remember(favVersion, s.number, ayahNo) { Store.db.isQuranFav(s.number, ayahNo) }
+                Column(Modifier.fillMaxWidth()) {
+                    Text(
+                        s.ayahs[i] + " ﴿" + arabicNumeral(ayahNo) + "﴾",
+                        style = MqType.verse.copy(fontSize = (23 * fontScale).sp, lineHeight = (47 * fontScale).sp),
+                        color = if (isPlaying) c.gold else c.textPri, textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth()
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(if (isPlaying) c.gold.copy(alpha = 0.10f) else Color.Transparent)
+                            .combinedClickable(
+                                onClick = {
+                                    QuranPlayer.init(context)
+                                    if (QuranPlayer.surah != s.number || QuranPlayer.ayah != ayahNo) QuranPlayer.play(s.number, ayahNo)
+                                    else QuranPlayer.toggle()
+                                    if (Store.inlineTafsir) tafsirAyah = if (tafsirAyah == ayahNo) 0 else ayahNo
+                                },
+                                onLongClick = { sheetAyah = ayahNo }
+                            )
+                            .padding(vertical = 6.dp, horizontal = 4.dp)
+                    )
+                    if (tafsirAyah == ayahNo && Store.inlineTafsir) {
+                        MqCard(Modifier.fillMaxWidth().padding(bottom = 6.dp)) {
+                            Column(Modifier.fillMaxWidth()) {
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                    Text("تفسير الآية ${arabicNumeral(ayahNo)}", style = MqType.label, color = c.gold, modifier = Modifier.weight(1f))
+                                    Text("إغلاق", style = MqType.label, color = c.textSec, modifier = Modifier.clickable { tafsirAyah = 0 })
                                 }
+                                Spacer(Modifier.height(6.dp))
+                                Text(
+                                    if (tafsirLoading) "بنجيب التفسير…" else (tafsirText ?: ""),
+                                    style = MqType.body.copy(fontSize = 14.sp, lineHeight = 24.sp),
+                                    color = c.textSec
+                                )
                             }
                         }
-                        if (error != null) {
-                            Spacer(Modifier.height(8.dp))
-                            Text(error!!, style = MqType.label, color = c.red)
-                            Spacer(Modifier.height(6.dp))
-                            Text("جرّب تاني", style = MqType.label, color = c.gold, modifier = Modifier.clickable {
-                                releasePlayer()
-                                playFrom(recitationSources(s.number))
-                            })
+                    }
+                    if (isFav) {
+                        Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), horizontalArrangement = Arrangement.End) {
+                            Text("★ في المفضلة", style = MqType.label, color = c.gold)
                         }
-                        Spacer(Modifier.height(10.dp))
-                        ProgressBar(if (playing) 0.45f else 0f, height = 4.dp)
                     }
                 }
-                Spacer(Modifier.height(16.dp))
             }
+            item { Spacer(Modifier.height(12.dp)) }
+        }
+
+        PlayerPanel(
+            onOpenReciters = onOpenReciters,
+            onShowRepeat = { showRepeat = true },
+            onShowSleep = { showSleep = true },
+            toast = { toast = it },
+            onFav = { a ->
+                Store.db.toggleQuranFav(s.number, a)
+                favVersion += 1
+                toast = "اتحدّثت المفضلة."
+            },
+            currentAyah = { if (QuranPlayer.surah == s.number) QuranPlayer.ayah else 0 }
+        )
+        Spacer(Modifier.height(8.dp))
+    }
+
+    if (sheetAyah > 0 && surah != null) {
+        AyahSheet(
+            surah = surah!!,
+            ayah = sheetAyah,
+            onDismiss = { sheetAyah = 0 },
+            onPlay = { QuranPlayer.play(surah!!.number, sheetAyah); sheetAyah = 0 },
+            onRepeatOne = { QuranPlayer.setRepeat(3); QuranPlayer.play(surah!!.number, sheetAyah); sheetAyah = 0 },
+            onSegmentStart = { QuranPlayer.setSegment(sheetAyah, sheetAyah); toast = "المقطع هيبدأ من الآية ${arabicNumeral(sheetAyah)}"; sheetAyah = 0 },
+            onSegmentEnd = {
+                val start = if (QuranPlayer.segmentStart > 0) QuranPlayer.segmentStart else sheetAyah
+                QuranPlayer.setSegment(start, sheetAyah)
+                QuranPlayer.play(surah!!.number, start)
+                toast = "هيكرر من ${arabicNumeral(start)} لـ ${arabicNumeral(sheetAyah)}"
+                sheetAyah = 0
+            },
+            onTafsir = { tafsirAyah = sheetAyah; sheetAyah = 0 },
+            onFav = { Store.db.toggleQuranFav(surah!!.number, sheetAyah); favVersion += 1; toast = "اتحدّثت المفضلة."; sheetAyah = 0 },
+            onPlaylist = { showPlaylists = true }
+        )
+    }
+
+    if (showPlaylists && surah != null) {
+        PlaylistPicker(
+            surah = surah!!.number,
+            ayah = if (sheetAyah > 0) sheetAyah else (if (QuranPlayer.ayah > 0) QuranPlayer.ayah else 1),
+            newName = newListName,
+            onName = { newListName = it },
+            onDismiss = { showPlaylists = false },
+            onToast = { toast = it }
+        )
+    }
+
+    if (showRepeat) {
+        val options = listOf("مرة واحدة", "٢ مرات", "٣ مرات", "٥ مرات", "١٠ مرات", "بلا نهاية")
+        val values = listOf(1, 2, 3, 5, 10, 0)
+        val sel = values.indexOf(QuranPlayer.repeatTimes).coerceAtLeast(0)
+        com.mstudio.mawaqit.ui.ChoiceSheet("تكرار الآية", options, sel, { showRepeat = false }) { i ->
+            QuranPlayer.setRepeat(values[i])
+            showRepeat = false
         }
     }
 
-    if (tafsirAyah > 0) {
-        TafsirDialog(
-            surahName = surah?.name ?: "",
-            ayah = tafsirAyah,
-            text = tafsirText,
-            loading = tafsirLoading,
-            onClose = { tafsirAyah = 0; tafsirText = null }
-        )
+    if (showSleep) {
+        val options = listOf("مقفول", "٥ دقايق", "١٠ دقايق", "١٥ دقيقة", "٣٠ دقيقة", "٦٠ دقيقة")
+        val values = listOf(0, 5, 10, 15, 30, 60)
+        com.mstudio.mawaqit.ui.ChoiceSheet("مؤقت النوم", options, 0, { showSleep = false }) { i ->
+            QuranPlayer.setSleep(values[i])
+            showSleep = false
+            toast = if (values[i] == 0) "المؤقت اتقفل." else "هيقفل التشغيل بعد ${values[i]} دقيقة."
+        }
+    }
+
+    if (toast != null) {
+        com.mstudio.mawaqit.ui.MqToast(toast!!, true)
+        LaunchedEffect(toast) {
+            kotlinx.coroutines.delay(2200)
+            toast = null
+        }
     }
 }
 
 @Composable
-private fun TafsirDialog(surahName: String, ayah: Int, text: String?, loading: Boolean, onClose: () -> Unit) {
+private fun PlayerPanel(
+    onOpenReciters: () -> Unit,
+    onShowRepeat: () -> Unit,
+    onShowSleep: () -> Unit,
+    toast: (String) -> Unit,
+    onFav: (Int) -> Unit,
+    currentAyah: () -> Int
+) {
     val c = LocalMqColors.current
-    androidx.compose.material3.AlertDialog(
-        onDismissRequest = onClose,
-        confirmButton = {
-            Text("تمام", style = MqType.button, color = c.gold, modifier = Modifier.clickable { onClose() })
-        },
-        title = { Text("تفسير الآية $ayah — $surahName", style = MqType.cardTitle, color = c.textPri) },
-        text = {
-            if (loading) {
-                Text("بنجيب التفسير…", style = MqType.helper, color = c.textSec)
-            } else {
-                androidx.compose.foundation.layout.Box(Modifier.height(320.dp)) {
-                    androidx.compose.foundation.rememberScrollState().let { scroll ->
-                        Text(
-                            text ?: "",
-                            style = MqType.body.copy(fontSize = 15.sp, lineHeight = 26.sp),
-                            color = c.textPri,
-                            modifier = Modifier.verticalScroll(scroll)
-                        )
-                    }
+    val reciter = Reciters.byId(Store.reciterId)
+    val playing = QuranPlayer.playing
+    val buffering = QuranPlayer.buffering
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(c.surface).border(1.dp, c.border, RoundedCornerShape(20.dp)).padding(12.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(42.dp).clip(CircleShape).background(c.surface2).clickable { QuranPlayer.prevAyah() }, contentAlignment = Alignment.Center) {
+                MqIc(MqIcon.Prev, 17.dp, c.textSec)
+            }
+            Spacer(Modifier.width(10.dp))
+            Box(Modifier.size(50.dp).clip(CircleShape).background(if (c.isDark) c.gold else c.green).clickable { QuranPlayer.toggle() }, contentAlignment = Alignment.Center) {
+                MqIc(if (playing) MqIcon.Pause else MqIcon.Play, 22.dp, if (c.isDark) Color(0xFF1A1409) else Color.White)
+            }
+            Spacer(Modifier.width(10.dp))
+            Box(Modifier.size(42.dp).clip(CircleShape).background(c.surface2).clickable { QuranPlayer.nextAyah() }, contentAlignment = Alignment.Center) {
+                MqIc(MqIcon.Next, 17.dp, c.textSec)
+            }
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    when {
+                        buffering -> "بيحمّل…"
+                        playing -> if (QuranPlayer.ayah > 0) "آية ${arabicNumeral(QuranPlayer.ayah)}" else "بيشتغل"
+                        QuranPlayer.surah > 0 -> "متوقف"
+                        else -> "اضغط لتشغيل السورة"
+                    },
+                    style = MqType.body, color = c.textPri, maxLines = 1
+                )
+                Text(reciter.label, style = MqType.label, color = c.textTer, maxLines = 1)
+            }
+            val a = currentAyah()
+            if (a > 0) {
+                Box(Modifier.size(36.dp).clip(CircleShape).background(c.surface2).clickable { onFav(a) }, contentAlignment = Alignment.Center) {
+                    MqIc(MqIcon.Bookmark, 16.dp, c.gold)
                 }
             }
-        },
-        containerColor = c.surface
-    )
+        }
+        Spacer(Modifier.height(10.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            SmallChip(
+                text = when (QuranPlayer.repeatTimes) {
+                    1 -> "تكرار: مرة"
+                    0 -> "تكرار: ∞"
+                    else -> "تكرار: ${arabicNumeral(QuranPlayer.repeatTimes)}×"
+                },
+                active = QuranPlayer.repeatTimes != 1,
+                modifier = Modifier.weight(1f)
+            ) { onShowRepeat() }
+            SmallChip(
+                text = if (QuranPlayer.sleepLeftSec > 0) "النوم: ${QuranPlayer.sleepLabel()}" else "مؤقت النوم",
+                active = QuranPlayer.sleepLeftSec > 0,
+                modifier = Modifier.weight(1f)
+            ) { onShowSleep() }
+            SmallChip(
+                text = if (QuranPlayer.autoNext) "السورة اللي بعدها" else "بدون تلقائي",
+                active = QuranPlayer.autoNext,
+                modifier = Modifier.weight(1f)
+            ) { QuranPlayer.setAutoNext(!QuranPlayer.autoNext) }
+        }
+        if (QuranPlayer.segmentStart > 0) {
+            Spacer(Modifier.height(6.dp))
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "المقطع: ${arabicNumeral(QuranPlayer.segmentStart)} ← ${arabicNumeral(QuranPlayer.segmentEnd)}",
+                    style = MqType.label, color = c.gold, modifier = Modifier.weight(1f)
+                )
+                Text("إلغاء", style = MqType.label, color = c.textSec, modifier = Modifier.clickable { QuranPlayer.clearSegment(); toast("اتلغى تكرار المقطع.") })
+            }
+        }
+        if (QuranPlayer.error != null) {
+            Spacer(Modifier.height(6.dp))
+            Text(QuranPlayer.error!!, style = MqType.label, color = c.red)
+        }
+        if (QuranPlayer.offline) {
+            Spacer(Modifier.height(6.dp))
+            Text("بيشتغل من الملف المحفوظ — تتبّع الآية محتاج نت.", style = MqType.label, color = c.textTer)
+        }
+    }
 }
 
 @Composable
-private fun ReaderAction(label: String, icon: MqIcon, modifier: Modifier = Modifier, onClick: () -> Unit) {
+private fun SmallChip(text: String, active: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val c = LocalMqColors.current
+    Box(
+        modifier.height(34.dp).clip(RoundedCornerShape(11.dp))
+            .background(if (active) c.gold.copy(alpha = 0.14f) else c.surface2)
+            .border(1.dp, if (active) c.gold.copy(alpha = 0.5f) else c.border, RoundedCornerShape(11.dp))
+            .clickable { onClick() },
+        contentAlignment = Alignment.Center
+    ) {
+        Text(text, style = MqType.label.copy(fontSize = 11.sp), color = if (active) c.gold else c.textSec, maxLines = 1)
+    }
+}
+
+@Composable
+private fun AyahSheet(
+    surah: Surah,
+    ayah: Int,
+    onDismiss: () -> Unit,
+    onPlay: () -> Unit,
+    onRepeatOne: () -> Unit,
+    onSegmentStart: () -> Unit,
+    onSegmentEnd: () -> Unit,
+    onTafsir: () -> Unit,
+    onFav: () -> Unit,
+    onPlaylist: () -> Unit
+) {
+    val c = LocalMqColors.current
+    SheetScrim(onDismiss = onDismiss) {
+        Column(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
+                .background(c.surface).border(1.dp, c.border, RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
+                .padding(horizontal = 18.dp, vertical = 14.dp)
+        ) {
+            Text("${surah.name} — آية ${arabicNumeral(ayah)}", style = MqType.cardTitle, color = c.textPri)
+            Spacer(Modifier.height(8.dp))
+            Text(surah.ayahs.getOrNull(ayah - 1) ?: "", style = MqType.verse.copy(fontSize = 18.sp, lineHeight = 34.sp), color = c.textSec, maxLines = 3)
+            Spacer(Modifier.height(10.dp))
+            SheetAction("تشغيل من الآية دي", MqIcon.Play, onPlay)
+            SheetAction("كرّر الآية ٣ مرات", MqIcon.Refresh, onRepeatOne)
+            SheetAction("ابدأ المقطع من هنا", MqIcon.Plus, onSegmentStart)
+            SheetAction("اقفل المقطع عند الآية دي", MqIcon.Check, onSegmentEnd)
+            SheetAction("التفسير الميسر", MqIcon.Book, onTafsir)
+            SheetAction("المفضلة", MqIcon.Bookmark, onFav)
+            SheetAction("أضف لقائمة تشغيل", MqIcon.Sparkle, onPlaylist)
+            Spacer(Modifier.height(6.dp))
+        }
+    }
+}
+
+@Composable
+private fun SheetAction(label: String, icon: MqIcon, onClick: () -> Unit) {
     val c = LocalMqColors.current
     Row(
-        modifier.height(44.dp).clip(RoundedCornerShape(14.dp)).background(c.surface)
-            .border(1.dp, c.border, RoundedCornerShape(14.dp)).clickable { onClick() },
-        horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { onClick() }.padding(horizontal = 6.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        MqIc(icon, 16.dp, c.textSec)
-        Spacer(Modifier.width(6.dp))
-        Text(label, style = MqType.label.copy(fontSize = 12.sp), color = c.textSec)
+        MqIc(icon, 17.dp, c.textSec)
+        Spacer(Modifier.width(10.dp))
+        Text(label, style = MqType.body, color = c.textPri)
+    }
+}
+
+@Composable
+private fun PlaylistPicker(
+    surah: Int,
+    ayah: Int,
+    newName: String,
+    onName: (String) -> Unit,
+    onDismiss: () -> Unit,
+    onToast: (String) -> Unit
+) {
+    val c = LocalMqColors.current
+    var version by remember { mutableStateOf(0) }
+    val lists = remember(version) { Store.db.playlists() }
+    SheetScrim(onDismiss = onDismiss) {
+        Column(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
+                .background(c.surface).border(1.dp, c.border, RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
+                .padding(horizontal = 18.dp, vertical = 14.dp)
+        ) {
+            Text("أضف لقائمة تشغيل", style = MqType.cardTitle, color = c.textPri)
+            Spacer(Modifier.height(8.dp))
+            Column(Modifier.height(220.dp).verticalScroll(rememberScrollState())) {
+                lists.forEach { (id, name) ->
+                    Row(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable {
+                            Store.db.addToPlaylist(id, surah, ayah)
+                            onToast("اتضافت للقائمة «$name».")
+                            onDismiss()
+                        }.padding(vertical = 12.dp, horizontal = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        MqIc(MqIcon.Sparkle, 16.dp, c.textSec)
+                        Spacer(Modifier.width(10.dp))
+                        Text(name, style = MqType.body, color = c.textPri)
+                    }
+                }
+                if (lists.isEmpty()) Text("مفيش قوائم لسه. اعمل واحدة من تحت.", style = MqType.helper, color = c.textSec)
+            }
+            Spacer(Modifier.height(8.dp))
+            Row(Modifier.fillMaxWidth().height(46.dp).clip(RoundedCornerShape(12.dp)).background(c.surface2).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f)) {
+                    if (newName.isEmpty()) Text("اسم قائمة جديدة", style = MqType.helper, color = c.textTer)
+                    BasicTextField(
+                        value = newName, onValueChange = onName, singleLine = true,
+                        textStyle = MqType.body.copy(color = c.textPri), cursorBrush = SolidColor(c.gold)
+                    )
+                }
+                Text("إنشاء", style = MqType.label, color = c.gold, modifier = Modifier.clickable {
+                    if (newName.isNotBlank()) {
+                        val id = Store.db.createPlaylist(newName.trim())
+                        Store.db.addToPlaylist(id, surah, ayah)
+                        onName("")
+                        version += 1
+                        onToast("اتعملت القائمة واتضافت.")
+                        onDismiss()
+                    }
+                })
+            }
+            Spacer(Modifier.height(10.dp))
+        }
     }
 }

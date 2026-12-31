@@ -23,12 +23,14 @@ object Adhan {
     const val PRE_CHANNEL_ID = "pre_adhan"
     const val CHANNEL_ALT1 = "adhan_alt1"
     const val CHANNEL_ALT2 = "adhan_alt2"
+    const val CHANNEL_HARAK = "adhan_harak"
 
     /** Maps the saved sound choice to its notification channel. */
     fun channelFor(context: Context, sound: String): String {
         val id = when (sound) {
             "alt1" -> CHANNEL_ALT1
             "alt2" -> CHANNEL_ALT2
+            "harak" -> CHANNEL_HARAK
             else -> CHANNEL_ID
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -37,6 +39,7 @@ object Adhan {
                 val res = when (id) {
                     CHANNEL_ALT1 -> R.raw.adhan_alt1
                     CHANNEL_ALT2 -> R.raw.adhan_alt2
+                    CHANNEL_HARAK -> R.raw.muezzin_harak
                     else -> R.raw.adhan
                 }
                 val uri = Uri.parse("android.resource://${context.packageName}/$res")
@@ -47,6 +50,7 @@ object Adhan {
                 val name = when (id) {
                     CHANNEL_ALT1 -> "أذان — صوت بديل ١"
                     CHANNEL_ALT2 -> "أذان — صوت بديل ٢"
+                    CHANNEL_HARAK -> "أذان — مؤذن مصري (عبد الناصر حرك)"
                     else -> "أذان الصلاة"
                 }
                 val ch = NotificationChannel(id, name, NotificationManager.IMPORTANCE_HIGH).apply {

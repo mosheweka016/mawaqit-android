@@ -6,7 +6,7 @@ import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 import java.time.LocalDate
 
-class Db(context: Context) : SQLiteOpenHelper(context, "mawaqit.db", null, 4) {
+class Db(context: Context) : SQLiteOpenHelper(context, "mawaqit.db", null, 5) {
 
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("CREATE TABLE prayer_settings (id INTEGER PRIMARY KEY CHECK (id = 1), method TEXT, asr_method TEXT, high_lat_rule TEXT, offsets TEXT)")
@@ -21,6 +21,9 @@ class Db(context: Context) : SQLiteOpenHelper(context, "mawaqit.db", null, 4) {
         db.execSQL("CREATE TABLE read_pages (day TEXT, page INTEGER, PRIMARY KEY (day, page))")
         db.execSQL("CREATE TABLE adhkar_fav (item_id TEXT PRIMARY KEY)")
         db.execSQL("CREATE TABLE tafsir (surah INTEGER, ayah INTEGER, text TEXT, PRIMARY KEY (surah, ayah))")
+        db.execSQL("CREATE TABLE quran_fav (surah INTEGER, ayah INTEGER, created_at TEXT, PRIMARY KEY (surah, ayah))")
+        db.execSQL("CREATE TABLE playlists (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, created_at TEXT)")
+        db.execSQL("CREATE TABLE playlist_items (playlist_id INTEGER, surah INTEGER, ayah INTEGER, position INTEGER)")
         db.execSQL("INSERT INTO prayer_settings (id, method, asr_method, high_lat_rule, offsets) VALUES (1, 'egypt', 'shafii', 'none', '{}')")
         db.execSQL("INSERT INTO locations (label, lat, lng, is_default, source) VALUES ('القاهرة، مصر', 30.0444, 31.2357, 1, 'manual')")
         for (p in listOf("fajr", "dhuhr", "asr", "maghrib", "isha")) {
@@ -29,6 +32,14 @@ class Db(context: Context) : SQLiteOpenHelper(context, "mawaqit.db", null, 4) {
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+        if (oldVersion < 5) {
+            try {
+                db.execSQL("CREATE TABLE IF NOT EXISTS quran_fav (surah INTEGER, ayah INTEGER, created_at TEXT, PRIMARY KEY (surah, ayah))")
+                db.execSQL("CREATE TABLE IF NOT EXISTS playlists (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, created_at TEXT)")
+                db.execSQL("CREATE TABLE IF NOT EXISTS playlist_items (playlist_id INTEGER, surah INTEGER, ayah INTEGER, position INTEGER)")
+            } catch (t: Throwable) {
+            }
+        }
         if (oldVersion < 4) {
             try {
                 db.execSQL("CREATE TABLE IF NOT EXISTS tafsir (surah INTEGER, ayah INTEGER, text TEXT, PRIMARY KEY (surah, ayah))")
@@ -259,6 +270,63 @@ class Db(context: Context) : SQLiteOpenHelper(context, "mawaqit.db", null, 4) {
 
     fun saveTafsir(surah: Int, ayah: Int, text: String) {
         writableDatabase.execSQL("INSERT OR REPLACE INTO tafsir (surah, ayah, text) VALUES (?, ?, ?)", arrayOf(surah, ayah, text))
+    }
+
+    fun toggleQuranFav(surah: Int, ayah: Int): Boolean {
+        val db = writableDatabase
+        val exists = db.rawQuery("SELECT 1 FROM quran_fav WHERE surah = ? AND ayah = ?", arrayOf(surah.toString(), ayah.toString())).use { it.count > 0 }
+        if (exists) db.execSQL("DELETE FROM quran_fav WHERE surah = ? AND ayah = ?", arrayOf(surah, ayah))
+        else db.execSQL("INSERT OR REPLACE INTO quran_fav (surah, ayah, created_at) VALUES (?, ?, ?)", arrayOf(surah, ayah, LocalDate.now().toString()))
+        return !exists
+    }
+
+    fun isQuranFav(surah: Int, ayah: Int): Boolean =
+        readableDatabase.rawQuery("SELECT 1 FROM quran_fav WHERE surah = ? AND ayah = ?", arrayOf(surah.toString(), ayah.toString())).use { it.count > 0 }
+
+    fun quranFavs(): List<Pair<Int, Int>> {
+        val out = ArrayList<Pair<Int, Int>>()
+        readableDatabase.rawQuery("SELECT surah, ayah FROM quran_fav ORDER BY created_at DESC, surah, ayah", null).use { c ->
+            while (c.moveToNext()) out.add(c.getInt(0) to c.getInt(1))
+        }
+        return out
+    }
+
+    fun createPlaylist(name: String): Long =
+        writableDatabase.insert("playlists", null, ContentValues().apply {
+            put("name", name)
+            put("created_at", LocalDate.now().toString())
+        })
+
+    fun playlists(): List<Pair<Long, String>> {
+        val out = ArrayList<Pair<Long, String>>()
+        readableDatabase.rawQuery("SELECT id, name FROM playlists ORDER BY id", null).use { c ->
+            while (c.moveToNext()) out.add(c.getLong(0) to (c.getString(1) ?: "قائمة"))
+        }
+        return out
+    }
+
+    fun deletePlaylist(id: Long) {
+        writableDatabase.execSQL("DELETE FROM playlists WHERE id = ?", arrayOf(id))
+        writableDatabase.execSQL("DELETE FROM playlist_items WHERE playlist_id = ?", arrayOf(id))
+    }
+
+    fun addToPlaylist(playlistId: Long, surah: Int, ayah: Int) {
+        val pos = readableDatabase.rawQuery("SELECT COALESCE(MAX(position), 0) + 1 FROM playlist_items WHERE playlist_id = ?", arrayOf(playlistId.toString())).use {
+            if (it.moveToFirst()) it.getInt(0) else 1
+        }
+        writableDatabase.execSQL("INSERT INTO playlist_items (playlist_id, surah, ayah, position) VALUES (?, ?, ?, ?)", arrayOf(playlistId, surah, ayah, pos))
+    }
+
+    fun playlistItems(playlistId: Long): List<Pair<Int, Int>> {
+        val out = ArrayList<Pair<Int, Int>>()
+        readableDatabase.rawQuery("SELECT surah, ayah FROM playlist_items WHERE playlist_id = ? ORDER BY position", arrayOf(playlistId.toString())).use { c ->
+            while (c.moveToNext()) out.add(c.getInt(0) to c.getInt(1))
+        }
+        return out
+    }
+
+    fun removeFromPlaylist(playlistId: Long, surah: Int, ayah: Int) {
+        writableDatabase.execSQL("DELETE FROM playlist_items WHERE playlist_id = ? AND surah = ? AND ayah = ?", arrayOf(playlistId, surah, ayah))
     }
 
     fun clearAll() {

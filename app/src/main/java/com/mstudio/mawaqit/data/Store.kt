@@ -29,6 +29,10 @@ object Store {
     var systemDark by mutableStateOf(true)
     var accountEmail by mutableStateOf<String?>(null)
     var consentDate by mutableStateOf<String?>(null)
+    var reciterId by mutableStateOf("abdulbasit_murattal")
+    var repeatTimes by mutableStateOf(1)
+    var autoNext by mutableStateOf(true)
+    var inlineTafsir by mutableStateOf(true)
 
     val adhanFlags = androidx.compose.runtime.mutableStateMapOf<String, Boolean>()
     val reminderFlags = androidx.compose.runtime.mutableStateMapOf<String, Boolean>()
@@ -50,6 +54,10 @@ object Store {
         userName = prefs.getString("name", "زائر") ?: "زائر"
         accountEmail = prefs.getString("drive_email", null)
         consentDate = prefs.getString("consent_date", null)
+        reciterId = prefs.getString("reciter", "abdulbasit_murattal") ?: "abdulbasit_murattal"
+        repeatTimes = prefs.getInt("repeat_times", 1)
+        autoNext = prefs.getBoolean("auto_next", true)
+        inlineTafsir = prefs.getBoolean("inline_tafsir", true)
         loadPrayerFlags()
     }
 
@@ -151,6 +159,11 @@ object Store {
             prefs.edit().putString("consent_date", today).apply()
         }
     }
+
+    fun setReciter(id: String) { reciterId = id; prefs.edit().putString("reciter", id).apply() }
+    fun setRepeat(n: Int) { repeatTimes = n; prefs.edit().putInt("repeat_times", n).apply() }
+    fun setAutoNext(on: Boolean) { autoNext = on; prefs.edit().putBoolean("auto_next", on).apply() }
+    fun setInlineTafsir(on: Boolean) { inlineTafsir = on; prefs.edit().putBoolean("inline_tafsir", on).apply() }
 
     fun applyTheme(mode: String) { themeMode = mode; prefs.edit().putString("theme", mode).apply() }
     fun updateNotifications(v: Boolean) { notifications = v; prefs.edit().putBoolean("notifications", v).apply(); rescheduleAlarms() }
