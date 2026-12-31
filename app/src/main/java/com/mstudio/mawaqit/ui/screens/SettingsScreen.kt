@@ -185,7 +185,7 @@ fun SettingsScreen(
                         Text("التفسير جنب الآية", style = MqType.body, color = c.textPri)
                         Text("يعرض التفسير الميسر تحت الآية اللي بتقراها", style = MqType.label, color = c.textTer)
                     }
-                    MqSwitch(Store.inlineTafsir) { Store.setInlineTafsir(it) }
+                    MqSwitch(Store.inlineTafsir) { Store.updateInlineTafsir(it) }
                 }
                 Sep()
                 Text(

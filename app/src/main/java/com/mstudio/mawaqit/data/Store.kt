@@ -162,8 +162,8 @@ object Store {
 
     fun setReciter(id: String) { reciterId = id; prefs.edit().putString("reciter", id).apply() }
     fun setRepeat(n: Int) { repeatTimes = n; prefs.edit().putInt("repeat_times", n).apply() }
-    fun setAutoNext(on: Boolean) { autoNext = on; prefs.edit().putBoolean("auto_next", on).apply() }
-    fun setInlineTafsir(on: Boolean) { inlineTafsir = on; prefs.edit().putBoolean("inline_tafsir", on).apply() }
+    fun updateAutoNext(on: Boolean) { autoNext = on; prefs.edit().putBoolean("auto_next", on).apply() }
+    fun updateInlineTafsir(on: Boolean) { inlineTafsir = on; prefs.edit().putBoolean("inline_tafsir", on).apply() }
 
     fun applyTheme(mode: String) { themeMode = mode; prefs.edit().putString("theme", mode).apply() }
     fun updateNotifications(v: Boolean) { notifications = v; prefs.edit().putBoolean("notifications", v).apply(); rescheduleAlarms() }

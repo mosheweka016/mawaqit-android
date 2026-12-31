@@ -527,7 +527,7 @@ private fun PlayerPanel(
                 text = if (QuranPlayer.autoNext) "السورة اللي بعدها" else "بدون تلقائي",
                 active = QuranPlayer.autoNext,
                 modifier = Modifier.weight(1f)
-            ) { QuranPlayer.setAutoNext(!QuranPlayer.autoNext) }
+            ) { QuranPlayer.updateAutoNext(!QuranPlayer.autoNext) }
         }
         if (QuranPlayer.segmentStart > 0) {
             Spacer(Modifier.height(6.dp))

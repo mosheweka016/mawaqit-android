@@ -57,9 +57,9 @@ object QuranPlayer {
         repeatsDone = 0
     }
 
-    fun setAutoNext(on: Boolean) {
+    fun updateAutoNext(on: Boolean) {
         autoNext = on
-        Store.setAutoNext(on)
+        Store.updateAutoNext(on)
     }
 
     fun clearSegment() {
