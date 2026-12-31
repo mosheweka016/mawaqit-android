@@ -104,18 +104,24 @@ fun MqTheme(dark: Boolean, content: @Composable () -> Unit) {
     // season, and only while the user keeps the theme on.
     val c = if (com.mstudio.mawaqit.data.Store.ramadanPalette()) {
         if (dark) base.copy(
-            gold = Color(0xFF3FA97F),
-            goldLight = Color(0xFFD9B76C),
-            surface = Color(0xFF0D1B17),
-            surface2 = Color(0xFF12241E),
-            surface3 = Color(0xFF17302A),
-            bg2 = Color(0xFF08120F)
+            // Green surfaces with the gold accent kept: أخضر وذهبي.
+            surface = Color(0xFF0C1B16),
+            surface2 = Color(0xFF112520),
+            surface3 = Color(0xFF17312A),
+            bg = Color(0xFF06110D),
+            bg2 = Color(0xFF08150F),
+            gold = Color(0xFFE0BE72),
+            goldLight = Color(0xFFF3E0B2),
+            green = Color(0xFF4FB88C)
         ) else base.copy(
-            gold = Color(0xFF0B6B4F),
-            goldLight = Color(0xFF8A6A22),
-            surface2 = Color(0xFFF2F8F4),
-            surface3 = Color(0xFFE8F2EC),
-            bg2 = Color(0xFFEFF5F0)
+            surface = Color(0xFFFFFFFF),
+            surface2 = Color(0xFFF1F7F3),
+            surface3 = Color(0xFFE6F1EA),
+            bg = Color(0xFFF3F7F2),
+            bg2 = Color(0xFFEDF4EE),
+            gold = Color(0xFF8A6A22),
+            goldLight = Color(0xFF6E5316),
+            green = Color(0xFF0E5C4A)
         )
     } else base
     CompositionLocalProvider(LocalMqColors provides c, content = content)

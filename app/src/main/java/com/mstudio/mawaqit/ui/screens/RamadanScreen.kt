@@ -169,7 +169,7 @@ fun RamadanScreen(onOpenSettings: () -> Unit) {
                         )
                     }
                     MqSwitch(Store.ramadanNotifs) {
-                        Store.setRamadanNotifs(it)
+                        Store.updateRamadanNotifs(it)
                         RamadanAlarms.reschedule(context)
                     }
                 }
@@ -179,7 +179,7 @@ fun RamadanScreen(onOpenSettings: () -> Unit) {
                         Text("ثيم رمضان", style = MqType.body, color = c.textPri)
                         Text("أخضر وذهبي، بيتقفل من هنا أو من الإعدادات", style = MqType.label, color = c.textTer)
                     }
-                    MqSwitch(Store.ramadanTheme) { Store.setRamadanTheme(it) }
+                    MqSwitch(Store.ramadanTheme) { Store.updateRamadanTheme(it) }
                 }
             }
         }
@@ -313,11 +313,11 @@ private fun WirdCard(today: LocalDate, refresh: Int, onChanged: () -> Unit) {
             Spacer(Modifier.height(8.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 SecondaryButton("جزء أقدم", onClick = {
-                    if (Store.khatmaFinished > 0) Store.setKhatmaFinished(Store.khatmaFinished - 1)
+                    if (Store.khatmaFinished > 0) Store.updateKhatmaFinished(Store.khatmaFinished - 1)
                     onChanged()
                 }, modifier = Modifier.weight(1f))
                 PrimaryButton("خلصت الجزء ${arNum(suggested)}", onClick = {
-                    if (Store.khatmaFinished < 30) Store.setKhatmaFinished(Store.khatmaFinished + 1)
+                    if (Store.khatmaFinished < 30) Store.updateKhatmaFinished(Store.khatmaFinished + 1)
                     onChanged()
                 }, modifier = Modifier.weight(1f), icon = MqIcon.Check)
             }
@@ -344,7 +344,7 @@ private fun SadaqahCard(today: LocalDate, refresh: Int, onChanged: () -> Unit) {
             SecondaryButton(
                 if (done) "شيل علامة «تم»" else "تم — عملتها",
                 onClick = {
-                    Store.setSadaqahDay(if (done) "" else day)
+                    Store.updateSadaqahDay(if (done) "" else day)
                     onChanged()
                 },
                 modifier = Modifier.fillMaxWidth(),

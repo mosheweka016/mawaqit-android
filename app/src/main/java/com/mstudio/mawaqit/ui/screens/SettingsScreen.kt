@@ -291,7 +291,7 @@ fun SettingsScreen(
                         Text("ثيم رمضان", style = MqType.body, color = c.textPri)
                         Text("أخضر وذهبي جوه رمضان بس", style = MqType.label, color = c.textTer)
                     }
-                    MqSwitch(Store.ramadanTheme) { Store.setRamadanTheme(it) }
+                    MqSwitch(Store.ramadanTheme) { Store.updateRamadanTheme(it) }
                 }
                 Sep()
                 Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -299,7 +299,7 @@ fun SettingsScreen(
                         Text("معاينة قسم رمضان", style = MqType.body, color = c.textPri)
                         Text("يظهر التاب بره رمضان عشان تشوفه", style = MqType.label, color = c.textTer)
                     }
-                    MqSwitch(Store.ramadanPreview) { Store.setRamadanPreview(it) }
+                    MqSwitch(Store.ramadanPreview) { Store.updateRamadanPreview(it) }
                 }
             }
         }
@@ -388,7 +388,7 @@ fun SettingsScreen(
         val options = listOf("زي أم القرى", "متأخر يوم", "متقدم يوم")
         val sel = when (Store.hijriOffset) { 1 -> 1; -1 -> 2; else -> 0 }
         ChoiceSheet("التاريخ الهجري", options, sel, { showHijri = false }) { i ->
-            Store.setHijriOffset(when (i) { 1 -> 1; 2 -> -1; else -> 0 })
+            Store.updateHijriOffset(when (i) { 1 -> 1; 2 -> -1; else -> 0 })
             showHijri = false
         }
     }

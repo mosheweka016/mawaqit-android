@@ -196,16 +196,16 @@ object Store {
     }
 
     fun setReciter(id: String) { reciterId = id; prefs.edit().putString("reciter", id).apply() }
-    fun setHijriOffset(v: Int) { hijriOffset = v; prefs.edit().putInt("hijri_offset", v).apply() }
-    fun setRamadanTheme(v: Boolean) { ramadanTheme = v; prefs.edit().putBoolean("ramadan_theme", v).apply() }
-    fun setRamadanPreview(v: Boolean) { ramadanPreview = v; prefs.edit().putBoolean("ramadan_preview", v).apply() }
-    fun setRamadanNotifs(v: Boolean) { ramadanNotifs = v; prefs.edit().putBoolean("ramadan_notifs", v).apply() }
-    fun setKhatmaFinished(v: Int) { khatmaFinished = v; prefs.edit().putInt("khatma_finished", v).apply() }
+    fun updateHijriOffset(v: Int) { hijriOffset = v; prefs.edit().putInt("hijri_offset", v).apply() }
+    fun updateRamadanTheme(v: Boolean) { ramadanTheme = v; prefs.edit().putBoolean("ramadan_theme", v).apply() }
+    fun updateRamadanPreview(v: Boolean) { ramadanPreview = v; prefs.edit().putBoolean("ramadan_preview", v).apply() }
+    fun updateRamadanNotifs(v: Boolean) { ramadanNotifs = v; prefs.edit().putBoolean("ramadan_notifs", v).apply() }
+    fun updateKhatmaFinished(v: Int) { khatmaFinished = v; prefs.edit().putInt("khatma_finished", v).apply() }
     fun setKidsStart(v: Long, day: String) {
         kidsStart = v; kidsDay = day
         prefs.edit().putLong("kids_start", v).putString("kids_day", day).apply()
     }
-    fun setSadaqahDay(day: String) { sadaqahDay = day; prefs.edit().putString("sadaqah_day", day).apply() }
+    fun updateSadaqahDay(day: String) { sadaqahDay = day; prefs.edit().putString("sadaqah_day", day).apply() }
     /** The Ramadan tab shows inside the season, or when the user turned the preview on. */
     fun ramadanVisible(): Boolean = ramadanPreview || Ramadan.inSeason(java.time.LocalDate.now(cityZone()))
     /** The green/gold Ramadan palette, when the season is on and the user kept the theme. */
