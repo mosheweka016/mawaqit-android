@@ -27,6 +27,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -162,12 +163,56 @@ fun HomeScreen(onOpenQuran: () -> Unit, onOpenAdhkar: () -> Unit, onOpenRamadan:
         }
         Spacer(Modifier.height(20.dp))
 
-        SectionLabel("وصول سريع", "كل الأدوات", { toolsOpen = true })
+        SectionLabel("وصول سريع")
         Spacer(Modifier.height(10.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             QuickCard("القرآن", MqIcon.Book, Modifier.weight(1f), onOpenQuran)
             QuickCard("الأذكار", MqIcon.Sparkle, Modifier.weight(1f), onOpenAdhkar)
             QuickCard("رمضان", MqIcon.Moon, Modifier.weight(1f), onOpenRamadan)
+        }
+        Spacer(Modifier.height(16.dp))
+
+        // The tools card starts closed; tapping the header opens it in place and shows the tools.
+        Spacer(Modifier.height(4.dp))
+        MqCard(Modifier.fillMaxWidth(), pad = 0.dp) {
+            Column(Modifier.fillMaxWidth()) {
+                Row(
+                    Modifier.fillMaxWidth().clickable { toolsOpen = !toolsOpen }.padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
+                        Modifier.size(38.dp).clip(RoundedCornerShape(13.dp)).background(c.gold.copy(alpha = 0.14f)),
+                        contentAlignment = Alignment.Center
+                    ) { MqIc(MqIcon.Sparkle, 18.dp, c.gold) }
+                    Spacer(Modifier.width(10.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text("الأدوات", style = MqType.cardTitle, color = c.textPri)
+                        Text(
+                            if (toolsOpen) "دوس تقفلها" else "الأهلة والتقويم والأذكار وغيرها",
+                            style = MqType.label, color = c.textTer
+                        )
+                    }
+                    Text(
+                        if (toolsOpen) "إخفاء" else "اعرض",
+                        style = MqType.label, color = c.gold
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Box(
+                        Modifier.size(24.dp).graphicsLayer { rotationZ = if (toolsOpen) 90f else 0f },
+                        contentAlignment = Alignment.Center
+                    ) { MqIc(MqIcon.Chevron, 16.dp, c.textSec) }
+                }
+                if (toolsOpen) {
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp)) {
+                        com.mstudio.mawaqit.ui.ListRow(MqIcon.Moon, "الأهلة", subtitle = "خرائط رؤية الهلال شهر بشهر", onClick = onOpenMoon)
+                        com.mstudio.mawaqit.ui.ListRow(MqIcon.Moon, "التقويم الهجري", subtitle = "الشهور والمناسبات", onClick = onOpenCalendar)
+                        com.mstudio.mawaqit.ui.ListRow(MqIcon.Book, "القرآن", subtitle = "114 سورة وتلاوة", onClick = onOpenQuran)
+                        com.mstudio.mawaqit.ui.ListRow(MqIcon.Sparkle, "الأذكار", subtitle = "صباح ومساء وبعد الصلاة والنوم", onClick = onOpenAdhkar)
+                        com.mstudio.mawaqit.ui.ListRow(MqIcon.Person, "الملف الشخصي", subtitle = "إحصاءاتك على الجهاز", onClick = onOpenProfile)
+                        com.mstudio.mawaqit.ui.ListRow(MqIcon.Gear, "الإعدادات", subtitle = "الحساب والتنبيهات والوضع", onClick = onOpenSettings)
+                    }
+                }
+            }
         }
         Spacer(Modifier.height(16.dp))
 
@@ -208,28 +253,6 @@ fun HomeScreen(onOpenQuran: () -> Unit, onOpenAdhkar: () -> Unit, onOpenRamadan:
         Spacer(Modifier.height(16.dp))
     }
 
-    if (toolsOpen) {
-        com.mstudio.mawaqit.ui.SheetScrim(onDismiss = { toolsOpen = false }) {
-            androidx.compose.foundation.layout.Column(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
-                    .background(c.surface).padding(horizontal = 16.dp, vertical = 14.dp)
-            ) {
-                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    Box(Modifier.size(40.dp, 4.dp).clip(RoundedCornerShape(2.dp)).background(c.borderStrong))
-                }
-                Spacer(Modifier.height(10.dp))
-                Text("كل الأدوات", style = MqType.cardTitle.copy(fontSize = 18.sp), color = c.textPri)
-                Spacer(Modifier.height(6.dp))
-                com.mstudio.mawaqit.ui.ListRow(MqIcon.Book, "القرآن", subtitle = "114 سورة وتلاوة", onClick = { toolsOpen = false; onOpenQuran() })
-                com.mstudio.mawaqit.ui.ListRow(MqIcon.Sparkle, "الأذكار", subtitle = "صباح ومساء وبعد الصلاة والنوم", onClick = { toolsOpen = false; onOpenAdhkar() })
-                com.mstudio.mawaqit.ui.ListRow(MqIcon.Moon, "الأهلة", subtitle = "خرائط رؤية الهلال شهر بشهر", onClick = { toolsOpen = false; onOpenMoon() })
-                com.mstudio.mawaqit.ui.ListRow(MqIcon.Moon, "رمضان", subtitle = "الإمساكية والأهلة والأدعية", onClick = { toolsOpen = false; onOpenRamadan() })
-                com.mstudio.mawaqit.ui.ListRow(MqIcon.Person, "الملف الشخصي", subtitle = "إحصاءاتك على الجهاز", onClick = { toolsOpen = false; onOpenProfile() })
-                com.mstudio.mawaqit.ui.ListRow(MqIcon.Gear, "الإعدادات", subtitle = "الحساب والتنبيهات والوضع", onClick = { toolsOpen = false; onOpenSettings() })
-                Spacer(Modifier.height(8.dp))
-            }
-        }
-    }
 }
 
 @Composable
