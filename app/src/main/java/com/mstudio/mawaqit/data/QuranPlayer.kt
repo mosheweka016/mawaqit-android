@@ -35,8 +35,11 @@ object QuranPlayer {
     var segmentEnd by mutableStateOf(0)
     var sleepLeftSec by mutableStateOf(0)
     var offline by mutableStateOf(false)
-    /** idle | ayah | surah */
+    /** idle | ayah | surah | tawsheeh */
     var mode by mutableStateOf("idle")
+    /** Title and subtitle shown in the notification while a tawsheeh plays. */
+    var externalTitle by mutableStateOf("")
+    var externalSubtitle by mutableStateOf("")
 
     private var player: MediaPlayer? = null
     private var ctx: Context? = null
@@ -156,6 +159,11 @@ object QuranPlayer {
 
     /** Used by the playback notification: the same one button plays and pauses. */
     fun resumeOrPlay() {
+        if (mode == "tawsheeh") {
+            if (player == null) return
+            if (playing) pause() else resume()
+            return
+        }
         if (player != null && surah > 0) {
             if (playing) pause() else resume()
         } else if (surah > 0) {
@@ -191,6 +199,45 @@ object QuranPlayer {
         surah = 0
         ayah = 0
         mode = "idle"
+        externalTitle = ""
+        externalSubtitle = ""
+        abandonFocus()
+        PlaybackService.stop(ctx)
+    }
+
+    /**
+     * Plays one tawsheeh straight from its URL, through the same engine as the recitation:
+     * same audio focus, same foreground service and notification, same stop button.
+     * A URL that will not open leaves a clear message instead of silence.
+     */
+    fun playUrl(url: String, title: String, subtitle: String) {
+        if (ctx == null) runCatching { init(Store.appContext) }
+        if (ctx == null) {
+            error = "مش عارفين نبدأ التشغيل. اقفل التطبيق وافتحه تاني."
+            return
+        }
+        stopInternal()
+        surah = 0
+        ayah = 0
+        repeatsDone = 0
+        error = null
+        notice = null
+        offline = false
+        mode = "tawsheeh"
+        externalTitle = title
+        externalSubtitle = subtitle
+        start(url, { onTawsheehDone() }, {
+            error = "الرابط مش راضي يشتغل. اتأكد من الاتصال بالنت وجرّب تاني."
+            endPlayback()
+        })
+    }
+
+    private fun onTawsheehDone() {
+        playing = false
+        buffering = false
+        mode = "idle"
+        externalTitle = ""
+        externalSubtitle = ""
         abandonFocus()
         PlaybackService.stop(ctx)
     }

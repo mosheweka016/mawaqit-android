@@ -85,7 +85,7 @@ class PlaybackService : Service() {
                 return START_NOT_STICKY
             }
         }
-        if (QuranPlayer.surah <= 0) {
+        if (QuranPlayer.surah <= 0 && QuranPlayer.mode != "tawsheeh") {
             stopSelf()
             return START_NOT_STICKY
         }
@@ -171,12 +171,17 @@ class PlaybackService : Service() {
     private fun build(): Notification {
         ensureChannel()
         syncSession()
-        val surahName = try {
+        val tawsheeh = QuranPlayer.mode == "tawsheeh"
+        val surahName = if (tawsheeh) {
+            QuranPlayer.externalTitle
+        } else try {
             QuranRepo.surah(this, QuranPlayer.surah)?.name ?: "القرآن"
         } catch (t: Throwable) {
             "القرآن"
         }
-        val reciterName = try {
+        val reciterName = if (tawsheeh) {
+            QuranPlayer.externalSubtitle
+        } else try {
             Reciters.byId(QuranPlayer.reciterId).name
         } catch (t: Throwable) {
             ""
@@ -208,7 +213,7 @@ class PlaybackService : Service() {
         session?.let { style.setMediaSession(it.sessionToken) }
         return Notification.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_stat_adhan)
-            .setContentTitle("سورة $surahName")
+            .setContentTitle(if (tawsheeh) surahName else "سورة $surahName")
             .setContentText(if (reciterName.isBlank()) state else "$state · $reciterName")
             .setContentIntent(open)
             .setOngoing(QuranPlayer.playing)

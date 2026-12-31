@@ -341,7 +341,8 @@ fun FavoritesScreen(onBack: () -> Unit, onOpen: (Int, Int) -> Unit) {
 fun NowPlayingBar(onOpen: () -> Unit) {
     val c = LocalMqColors.current
     val context = LocalContext.current
-    if (QuranPlayer.surah <= 0) return
+    val tawsheeh = QuranPlayer.mode == "tawsheeh"
+    if (QuranPlayer.surah <= 0 && !tawsheeh) return
     val surah = remember(QuranPlayer.surah) { QuranRepo.surah(context, QuranPlayer.surah) }
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp)
@@ -350,14 +351,21 @@ fun NowPlayingBar(onOpen: () -> Unit) {
             .clickable { onOpen() }.padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Box(Modifier.size(34.dp).clip(CircleShape).background(c.gold.copy(alpha = 0.14f)).clickable { QuranPlayer.toggle() }, contentAlignment = Alignment.Center) {
+        Box(Modifier.size(34.dp).clip(CircleShape).background(c.gold.copy(alpha = 0.14f)).clickable {
+            if (tawsheeh) QuranPlayer.resumeOrPlay() else QuranPlayer.toggle()
+        }, contentAlignment = Alignment.Center) {
             MqIc(if (QuranPlayer.playing) MqIcon.Pause else MqIcon.Play, 15.dp, c.gold)
         }
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
-            Text(surah?.name ?: "القرآن", style = MqType.body, color = c.textPri, maxLines = 1)
             Text(
-                if (QuranPlayer.ayah > 0) "آية ${arNum(QuranPlayer.ayah)} · ${Reciters.byId(Store.reciterId).name}" else Reciters.byId(Store.reciterId).name,
+                if (tawsheeh) QuranPlayer.externalTitle else (surah?.name ?: "القرآن"),
+                style = MqType.body, color = c.textPri, maxLines = 1
+            )
+            Text(
+                if (tawsheeh) QuranPlayer.externalSubtitle
+                else if (QuranPlayer.ayah > 0) "آية ${arNum(QuranPlayer.ayah)} · ${Reciters.byId(Store.reciterId).name}"
+                else Reciters.byId(Store.reciterId).name,
                 style = MqType.label, color = c.textTer, maxLines = 1
             )
         }

@@ -48,6 +48,7 @@ import com.mstudio.mawaqit.ui.screens.AdhkarReaderScreen
 import com.mstudio.mawaqit.ui.screens.HijriCalendarScreen
 import com.mstudio.mawaqit.ui.screens.MaintenanceScreen
 import com.mstudio.mawaqit.ui.screens.MoonSightingScreen
+import com.mstudio.mawaqit.ui.screens.TawasheehScreen
 import com.mstudio.mawaqit.ui.screens.UpdateRequiredScreen
 import com.mstudio.mawaqit.ui.screens.PrivacyPolicyScreen
 import com.mstudio.mawaqit.ui.screens.TermsScreen
@@ -215,6 +216,7 @@ fun AppRoot(startEntered: Boolean, googleReady: Boolean) {
                             route == "calendar" -> HijriCalendarScreen(onBack = { route = null }, onOpenMoon = { y, m ->
                                 routeYear = y; routeMonth = m; route = "moonsighting"
                             })
+                            route == "tawasheeh" -> TawasheehScreen(onBack = { route = null })
                             route == "moonsighting" -> MoonSightingScreen(
                                 onBack = { route = null },
                                 startYear = routeYear,
@@ -241,7 +243,7 @@ fun AppRoot(startEntered: Boolean, googleReady: Boolean) {
                                     onOpenProfile = { tab = "profile" },
                                     onOpenCalendar = { route = "calendar" }
                                 ) }
-                                "ramadan" -> Scrollable { RamadanScreen(onOpenSettings = { route = "settings" }, onOpenMoon = { routeYear = 0; routeMonth = 0; route = "moonsighting" }) }
+                                "ramadan" -> Scrollable { RamadanScreen(onOpenSettings = { route = "settings" }, onOpenMoon = { routeYear = 0; routeMonth = 0; route = "moonsighting" }, onOpenTawasheeh = { route = "tawasheeh" }) }
                                 "quran" -> QuranScreen(
                                     onOpenSurah = { n, a -> routeArg = n; routeAyah = a; route = "reader" },
                                     onOpenReciters = { route = "reciters" },

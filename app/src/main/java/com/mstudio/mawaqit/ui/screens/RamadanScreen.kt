@@ -72,7 +72,7 @@ private fun countdown(sec: Long): String {
 }
 
 @Composable
-fun RamadanScreen(onOpenSettings: () -> Unit, onOpenMoon: () -> Unit = {}) {
+fun RamadanScreen(onOpenSettings: () -> Unit, onOpenMoon: () -> Unit = {}, onOpenTawasheeh: () -> Unit = {}) {
     val c = LocalMqColors.current
     val context = LocalContext.current
     var now by remember { mutableStateOf(Store.nowLocal()) }
@@ -158,6 +158,19 @@ fun RamadanScreen(onOpenSettings: () -> Unit, onOpenMoon: () -> Unit = {}) {
                 MqIc(MqIcon.Chevron, 16.dp, c.textTer)
             }
         }
+
+        MqCard(Modifier.fillMaxWidth()) {
+            Row(Modifier.fillMaxWidth().clickable { onOpenTawasheeh() }, verticalAlignment = Alignment.CenterVertically) {
+                MqIc(MqIcon.Play, 18.dp, c.gold)
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("تواشيح وابتهالات", style = MqType.cardTitle, color = c.textPri)
+                    Text("للمنشدين القدامى — علي محمود، الفشني، البهتيمي، النقشبندي", style = MqType.label, color = c.textTer)
+                }
+                MqIc(MqIcon.Chevron, 16.dp, c.textTer)
+            }
+        }
+        Spacer(Modifier.height(12.dp))
 
         Spacer(Modifier.height(6.dp))
         SectionLabel("الإمساكية والتنبيهات")
