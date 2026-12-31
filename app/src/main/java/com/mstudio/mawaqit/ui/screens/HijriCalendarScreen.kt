@@ -44,7 +44,7 @@ import java.time.LocalDate
 private val weekLabels = listOf("ح", "ن", "ث", "ر", "خ", "ج", "س")
 
 @Composable
-fun HijriCalendarScreen(onBack: () -> Unit) {
+fun HijriCalendarScreen(onBack: () -> Unit, onOpenMoon: (Int, Int) -> Unit = { _, _ -> }) {
     val c = LocalMqColors.current
     val today = remember { LocalDate.now() }
     val todayParts = remember { Hijri.parts(today) }
@@ -139,6 +139,18 @@ fun HijriCalendarScreen(onBack: () -> Unit) {
                         }
                     }
                 }
+            }
+        }
+        Spacer(Modifier.height(14.dp))
+        MqCard(Modifier.fillMaxWidth(), onClick = { onOpenMoon(year, month) }) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                MqIc(MqIcon.Moon, 18.dp, c.gold)
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("الأهلة — رؤية هلال الشهر", style = MqType.cardTitle, color = c.textPri)
+                    Text("خريطة مركز الفلك الدولي للشهر اللي فوق", style = MqType.label, color = c.textTer)
+                }
+                MqIc(MqIcon.Chevron, 16.dp, c.textTer)
             }
         }
         Spacer(Modifier.height(16.dp))

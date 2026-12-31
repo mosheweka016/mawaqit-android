@@ -72,7 +72,7 @@ private fun countdown(sec: Long): String {
 }
 
 @Composable
-fun RamadanScreen(onOpenSettings: () -> Unit) {
+fun RamadanScreen(onOpenSettings: () -> Unit, onOpenMoon: () -> Unit = {}) {
     val c = LocalMqColors.current
     val context = LocalContext.current
     var now by remember { mutableStateOf(Store.nowLocal()) }
@@ -143,6 +143,21 @@ fun RamadanScreen(onOpenSettings: () -> Unit) {
         Ramadan.dailyDuas.filterIndexed { i, _ -> i != dailyIndex }.take(5).forEach { d ->
             DuaCard(title = d.title, text = d.text, meaning = d.meaning, source = d.source)
             Spacer(Modifier.height(8.dp))
+        }
+
+        Spacer(Modifier.height(6.dp))
+        SectionLabel("رؤية الهلال")
+        Spacer(Modifier.height(8.dp))
+        MqCard(Modifier.fillMaxWidth()) {
+            Row(Modifier.fillMaxWidth().clickable { onOpenMoon() }, verticalAlignment = Alignment.CenterVertically) {
+                MqIc(MqIcon.Moon, 18.dp, c.gold)
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("الأهلة", style = MqType.cardTitle, color = c.textPri)
+                    Text("خريطة رؤية الهلال شهر بشهر من مركز الفلك الدولي", style = MqType.label, color = c.textTer)
+                }
+                MqIc(MqIcon.Chevron, 16.dp, c.textTer)
+            }
         }
 
         Spacer(Modifier.height(6.dp))

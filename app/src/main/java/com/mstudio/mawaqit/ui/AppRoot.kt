@@ -47,6 +47,7 @@ import com.mstudio.mawaqit.ui.screens.ErrorScreen
 import com.mstudio.mawaqit.ui.screens.AdhkarReaderScreen
 import com.mstudio.mawaqit.ui.screens.HijriCalendarScreen
 import com.mstudio.mawaqit.ui.screens.MaintenanceScreen
+import com.mstudio.mawaqit.ui.screens.MoonSightingScreen
 import com.mstudio.mawaqit.ui.screens.UpdateRequiredScreen
 import com.mstudio.mawaqit.ui.screens.PrivacyPolicyScreen
 import com.mstudio.mawaqit.ui.screens.TermsScreen
@@ -73,6 +74,9 @@ fun AppRoot(startEntered: Boolean, googleReady: Boolean) {
     var routeArg by rememberSaveable { mutableStateOf(0) }
     var routeAyah by rememberSaveable { mutableStateOf(0) }
     var routeId by rememberSaveable { mutableStateOf("") }
+    // The Hijri month the calendar was showing when the moon-sighting screen was opened.
+    var routeMonth by rememberSaveable { mutableStateOf(0) }
+    var routeYear by rememberSaveable { mutableStateOf(0) }
 
     // The Ramadan tab only exists inside the season (or while the user keeps the preview on).
     val tabs = buildList {
@@ -208,7 +212,14 @@ fun AppRoot(startEntered: Boolean, googleReady: Boolean) {
                             route == "downloads" -> DownloadsScreen(onBack = { route = null }, onOpenReciters = { route = "reciters" })
                             route == "favorites" -> FavoritesScreen(onBack = { route = null }, onOpen = { n, a -> routeArg = n; routeAyah = a; route = "reader" })
                             route == "bookmarks" -> BookmarksScreen(onBack = { route = null }, onOpen = { n, a -> routeArg = n; routeAyah = a; route = "reader" })
-                            route == "calendar" -> HijriCalendarScreen(onBack = { route = null })
+                            route == "calendar" -> HijriCalendarScreen(onBack = { route = null }, onOpenMoon = { y, m ->
+                                routeYear = y; routeMonth = m; route = "moonsighting"
+                            })
+                            route == "moonsighting" -> MoonSightingScreen(
+                                onBack = { route = null },
+                                startYear = routeYear,
+                                startMonth = routeMonth
+                            )
                             route == "privacy" -> PrivacyPolicyScreen(onBack = { route = null })
                             route == "terms" -> TermsScreen(onBack = { route = null })
                             route == "adhkar" -> AdhkarReaderScreen(categoryId = routeId.ifBlank { "morning" }, onBack = { route = null })
@@ -230,7 +241,7 @@ fun AppRoot(startEntered: Boolean, googleReady: Boolean) {
                                     onOpenProfile = { tab = "profile" },
                                     onOpenCalendar = { route = "calendar" }
                                 ) }
-                                "ramadan" -> Scrollable { RamadanScreen(onOpenSettings = { route = "settings" }) }
+                                "ramadan" -> Scrollable { RamadanScreen(onOpenSettings = { route = "settings" }, onOpenMoon = { routeYear = 0; routeMonth = 0; route = "moonsighting" }) }
                                 "quran" -> QuranScreen(
                                     onOpenSurah = { n, a -> routeArg = n; routeAyah = a; route = "reader" },
                                     onOpenReciters = { route = "reciters" },
