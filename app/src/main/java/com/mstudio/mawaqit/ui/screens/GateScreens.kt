@@ -55,7 +55,13 @@ fun MaintenanceScreen(message: String, busy: Boolean, onRetry: () -> Unit) {
 }
 
 @Composable
-fun UpdateRequiredScreen(message: String, updateUrl: String) {
+fun UpdateRequiredScreen(
+    message: String,
+    updateUrl: String,
+    latestLabel: String = "",
+    currentLabel: String = "",
+    apkUrl: String = ""
+) {
     val c = LocalMqColors.current
     val context = LocalContext.current
     Column(
@@ -67,19 +73,30 @@ fun UpdateRequiredScreen(message: String, updateUrl: String) {
             MqIc(MqIcon.Download, 38.dp, c.gold)
         }
         Spacer(Modifier.height(20.dp))
-        Text("لازم تحديث", style = MqType.hero.copy(fontSize = 26.sp), color = c.textPri)
+        Text("فيه تحديث جديد لازم تنزّله عشان تكمّل", style = MqType.hero.copy(fontSize = 24.sp), color = c.textPri, textAlign = TextAlign.Center)
         Spacer(Modifier.height(10.dp))
         Text(message, style = MqType.body, color = c.textSec, textAlign = TextAlign.Center)
+        if (latestLabel.isNotBlank() || currentLabel.isNotBlank()) {
+            Spacer(Modifier.height(12.dp))
+            Text(
+                "النسخة الجديدة: ${latestLabel.ifBlank { "—" }}   ·   نسختك: ${currentLabel.ifBlank { "—" }}",
+                style = MqType.label, color = c.gold, textAlign = TextAlign.Center
+            )
+        }
         Spacer(Modifier.height(24.dp))
-        PrimaryButton("افتح صفحة التحديث", onClick = {
+        PrimaryButton("نزّل التحديث", onClick = {
             try {
-                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(updateUrl)))
+                val target = if (apkUrl.isNotBlank()) apkUrl else updateUrl
+                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(target)))
             } catch (t: Throwable) {
             }
         }, icon = MqIcon.Download)
         Spacer(Modifier.height(10.dp))
         SecondaryButton("الدعم الفني على واتساب", onClick = { context.startActivity(Support.whatsappIntent(context)) }, icon = MqIcon.User)
         Spacer(Modifier.height(12.dp))
-        Text("الإصدار الحالي مش مدعوم بعد التحديث اللي نزل.", style = MqType.label, color = c.textTer, textAlign = TextAlign.Center)
+        Text(
+            "الشاشة دي بتتقفل لما تنزّل النسخة الجديدة وتفتح التطبيق. لو النت فصل عندك، التطبيق بيفتح عادي.",
+            style = MqType.label, color = c.textTer, textAlign = TextAlign.Center
+        )
     }
 }

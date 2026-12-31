@@ -106,6 +106,9 @@ fun AppRoot(startEntered: Boolean, googleReady: Boolean) {
     val versionCode = remember {
         try { appContext.packageManager.getPackageInfo(appContext.packageName, 0).longVersionCode.toInt() } catch (t: Throwable) { 0 }
     }
+    val versionName = remember {
+        try { appContext.packageManager.getPackageInfo(appContext.packageName, 0).versionName ?: "" } catch (t: Throwable) { "" }
+    }
     var cfgBusy by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         RemoteConfig.loadCached(appContext)
@@ -154,8 +157,14 @@ fun AppRoot(startEntered: Boolean, googleReady: Boolean) {
                         }
                     }
                 )
-            } else if (RemoteConfig.needsUpdate(versionCode)) {
-                UpdateRequiredScreen(RemoteConfig.updateMessage, RemoteConfig.updateUrl)
+            } else if (RemoteConfig.needsUpdate(versionCode, versionName)) {
+                UpdateRequiredScreen(
+                    message = RemoteConfig.updateMessage,
+                    updateUrl = RemoteConfig.updateUrl,
+                    latestLabel = RemoteConfig.latestLabel(),
+                    currentLabel = versionName,
+                    apkUrl = RemoteConfig.latestApkUrl
+                )
             } else if (!entered) {
                 Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
                     if (route == "privacy" || route == "terms") {
