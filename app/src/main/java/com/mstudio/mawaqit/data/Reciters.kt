@@ -73,12 +73,13 @@ object Reciters {
 
     fun ayahUrl(r: Reciter, surah: Int, ayah: Int): String? {
         val base = r.ayahBase ?: return null
-        return base + "%03d%03d".format(surah, ayah) + ".mp3"
+        // Locale.US matters: an Arabic device locale would format digits as ٠١٢ and break the URL.
+        return base + String.format(java.util.Locale.US, "%03d%03d", surah, ayah) + ".mp3"
     }
 
     fun surahUrl(r: Reciter, surah: Int): String? {
         val base = r.surahBase ?: return null
-        return base + "%03d".format(surah) + ".mp3"
+        return base + String.format(java.util.Locale.US, "%03d", surah) + ".mp3"
     }
 
     fun search(query: String): List<Reciter> {

@@ -289,6 +289,12 @@ fun QuranReaderScreen(
     Column(Modifier.fillMaxSize().padding(horizontal = MqDims.margin)) {
         TopBar(title = surah?.name ?: "القرآن") {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Box(Modifier.size(38.dp).clip(RoundedCornerShape(13.dp)).background(if (QuranPlayer.playing) c.gold.copy(alpha = 0.18f) else c.surface).border(1.dp, if (QuranPlayer.playing) c.gold.copy(alpha = 0.6f) else c.border, RoundedCornerShape(13.dp)).clickable {
+                    QuranPlayer.init(context)
+                    QuranPlayer.toggle(surahNumber, 1)
+                }, contentAlignment = Alignment.Center) {
+                    MqIc(if (QuranPlayer.playing) MqIcon.Pause else MqIcon.Play, 17.dp, if (QuranPlayer.playing) c.gold else c.textSec)
+                }
                 Box(Modifier.size(38.dp).clip(RoundedCornerShape(13.dp)).background(c.surface).border(1.dp, if (downloaded) c.gold.copy(alpha = 0.6f) else c.border, RoundedCornerShape(13.dp)).clickable {
                     if (downloading) return@clickable
                     if (downloaded) {
@@ -352,7 +358,7 @@ fun QuranReaderScreen(
                                 onClick = {
                                     QuranPlayer.init(context)
                                     if (QuranPlayer.surah != s.number || QuranPlayer.ayah != ayahNo) QuranPlayer.play(s.number, ayahNo)
-                                    else QuranPlayer.toggle()
+                                    else QuranPlayer.toggle(s.number, ayahNo)
                                     if (Store.inlineTafsir) tafsirAyah = if (tafsirAyah == ayahNo) 0 else ayahNo
                                 },
                                 onLongClick = { sheetAyah = ayahNo }
@@ -386,6 +392,7 @@ fun QuranReaderScreen(
         }
 
         PlayerPanel(
+            surahNumber = s.number,
             onOpenReciters = onOpenReciters,
             onShowRepeat = { showRepeat = true },
             onShowSleep = { showSleep = true },
@@ -463,6 +470,7 @@ fun QuranReaderScreen(
 
 @Composable
 private fun PlayerPanel(
+    surahNumber: Int,
     onOpenReciters: () -> Unit,
     onShowRepeat: () -> Unit,
     onShowSleep: () -> Unit,
@@ -480,7 +488,7 @@ private fun PlayerPanel(
                 MqIc(MqIcon.Prev, 17.dp, c.textSec)
             }
             Spacer(Modifier.width(10.dp))
-            Box(Modifier.size(50.dp).clip(CircleShape).background(if (c.isDark) c.gold else c.green).clickable { QuranPlayer.toggle() }, contentAlignment = Alignment.Center) {
+            Box(Modifier.size(50.dp).clip(CircleShape).background(if (c.isDark) c.gold else c.green).clickable { QuranPlayer.toggle(surahNumber, 1) }, contentAlignment = Alignment.Center) {
                 MqIc(if (playing) MqIcon.Pause else MqIcon.Play, 22.dp, if (c.isDark) Color(0xFF1A1409) else Color.White)
             }
             Spacer(Modifier.width(10.dp))

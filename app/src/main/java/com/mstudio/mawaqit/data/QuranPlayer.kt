@@ -4,6 +4,7 @@ import android.content.Context
 import android.media.MediaPlayer
 import android.os.Handler
 import android.os.Looper
+import android.util.Log
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -78,7 +79,12 @@ object QuranPlayer {
     }
 
     fun play(s: Int, a: Int = 1) {
-        val c = ctx ?: return
+        if (ctx == null) runCatching { init(Store.appContext) }
+        val c = ctx
+        if (c == null) {
+            error = "مش عارفين نبدأ التشغيل. اقفل التطبيق وافتحه تاني."
+            return
+        }
         stopInternal()
         surah = s
         ayah = a
@@ -97,10 +103,19 @@ object QuranPlayer {
         }
     }
 
-    fun toggle() {
+    /**
+     * One entry point for every play button. When nothing is loaded yet it starts
+     * [surahNumber] (or the surah already loaded), so the first tap always does something.
+     */
+    fun toggle(surahNumber: Int = 0, fromAyah: Int = 1) {
         val p = player
-        if (p == null) {
-            if (surah > 0) play(surah, if (ayah > 0) ayah else 1)
+        if (p == null || surah <= 0) {
+            val target = if (surahNumber > 0) surahNumber else surah
+            if (target > 0) {
+                play(target, if (fromAyah > 0) fromAyah else 1)
+            } else {
+                error = "اختار سورة الأول."
+            }
             return
         }
         if (playing) pause() else resume()
@@ -161,7 +176,8 @@ object QuranPlayer {
         }
         mode = "ayah"
         ayah = a
-        start(url) { onAyahDone(s, a) }
+        Log.w("QuranPlayer", "ayah $s:$a -> $url")
+        start(url, { onAyahDone(s, a) }) { playSurahFile(s) }
     }
 
     private fun playSurahFile(s: Int) {
@@ -170,7 +186,7 @@ object QuranPlayer {
         ayah = 0
         val local = Audio.file(c, reciterId, s)
         if (local.exists() && local.length() > 50_000L) {
-            start(local.absolutePath) { onSurahDone(s) }
+            start(local.absolutePath, { onSurahDone(s) })
             return
         }
         val url = Reciters.surahUrl(reciter, s)
@@ -178,10 +194,11 @@ object QuranPlayer {
             error = "مفيش تلاوة متاحة للقارئ ده."
             return
         }
-        start(url) { onSurahDone(s) }
+        Log.w("QuranPlayer", "surah $s -> $url")
+        start(url, { onSurahDone(s) })
     }
 
-    private fun start(source: String, onDone: () -> Unit) {
+    private fun start(source: String, onDone: () -> Unit, onFail: (() -> Unit)? = null) {
         val p = MediaPlayer()
         player = p
         buffering = true
@@ -196,13 +213,18 @@ object QuranPlayer {
             buffering = false
             if (player === p) onDone()
         }
-        p.setOnErrorListener { mp, _, _ ->
+        p.setOnErrorListener { mp, what, extra ->
+            Log.w("QuranPlayer", "media error what=$what extra=$extra source=$source")
             runCatching { mp.release() }
             if (player === mp) {
                 player = null
                 playing = false
                 buffering = false
-                error = if (offline) "الملف المحفوظ فيه مشكلة. نزّله تاني." else "مش عارفين نشغّل التلاوة. اتأكد من النت وجرّب تاني."
+                if (onFail != null) {
+                    onFail()
+                } else {
+                    error = if (offline) "الملف المحفوظ فيه مشكلة. نزّله تاني." else "مش عارفين نشغّل التلاوة. اتأكد من النت وجرّب تاني."
+                }
             }
             true
         }
@@ -210,11 +232,12 @@ object QuranPlayer {
             p.setDataSource(source)
             p.prepareAsync()
         } catch (t: Throwable) {
+            Log.w("QuranPlayer", "setDataSource failed: ${t.message}")
             runCatching { p.release() }
             player = null
             buffering = false
             playing = false
-            error = "مش عارفين نشغّل التلاوة."
+            if (onFail != null) onFail() else error = "مش عارفين نشغّل التلاوة."
         }
     }
 
