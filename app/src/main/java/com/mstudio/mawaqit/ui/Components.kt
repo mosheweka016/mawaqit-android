@@ -315,7 +315,12 @@ fun TopBar(title: String? = null, onBack: (() -> Unit)? = null, actions: @Compos
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (title != null) {
-            Text(title, style = MqType.screenTitle, color = c.textPri, modifier = Modifier.weight(1f), textAlign = TextAlign.Start)
+            // One line only: a long surah name used to wrap and run under the toolbar buttons.
+            Text(
+                title, style = MqType.screenTitle, color = c.textPri,
+                modifier = Modifier.weight(1f), textAlign = TextAlign.Start,
+                maxLines = 1, overflow = TextOverflow.Ellipsis
+            )
         } else Spacer(Modifier.weight(1f))
         actions()
         if (onBack != null) {
