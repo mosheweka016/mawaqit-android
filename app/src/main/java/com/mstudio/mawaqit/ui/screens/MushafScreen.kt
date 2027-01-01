@@ -58,7 +58,8 @@ fun MushafScreen(startPage: Int, onBack: () -> Unit) {
     val pager = rememberPagerState(initialPage = (startPage - 1).coerceIn(0, MushafPages.TOTAL - 1)) {
         MushafPages.TOTAL
     }
-    var fontSize by remember { mutableStateOf(1.0f) }
+    // A printed page is dense; starting larger keeps a short page from looking empty.
+    var fontSize by remember { mutableStateOf(1.3f) }
     var chrome by remember { mutableStateOf(true) }
 
     // Every page he lands on counts towards the reading stats, the same way the reader does.
@@ -125,8 +126,8 @@ fun MushafScreen(startPage: Int, onBack: () -> Unit) {
                                 }
                             },
                             style = MqType.verse.copy(
-                                fontSize = (23 * fontSize).sp,
-                                lineHeight = (46 * fontSize).sp,
+                                fontSize = (24 * fontSize).sp,
+                                lineHeight = (50 * fontSize).sp,
                                 textAlign = TextAlign.Justify,
                                 lineBreak = LineBreak.Paragraph
                             ),
