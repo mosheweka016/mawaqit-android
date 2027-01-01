@@ -135,15 +135,17 @@ fun MushafScreen(startPage: Int, onBack: () -> Unit) {
                             modifier = Modifier.fillMaxWidth()
                         )
                         Spacer(Modifier.height(14.dp))
-                        Text(
-                            arabicPageNumber(page),
-                            style = MqType.label, color = c.textTer,
-                            modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center
-                        )
-                        Spacer(Modifier.height(6.dp))
                     }
                 }
-                Spacer(Modifier.height(6.dp))
+                // The page number sits under the card, outside the scroll, so it is always visible
+                // the way it is on a printed page.
+                Text(
+                    "﴿ ${arabicPageNumber(page)} ﴾",
+                    style = MqType.label.copy(fontSize = 13.sp), color = c.gold,
+                    modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+                    textAlign = TextAlign.Center
+                )
+                Spacer(Modifier.height(4.dp))
                 Text(
                     "اسحب يمين أو شمال للصفحة اللي بعدها · دوس على الصفحة تخفي الشريط",
                     style = MqType.label, color = c.textTer, modifier = Modifier.fillMaxWidth(),
