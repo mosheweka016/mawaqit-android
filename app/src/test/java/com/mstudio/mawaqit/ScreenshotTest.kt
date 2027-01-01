@@ -2,15 +2,12 @@ package com.mstudio.mawaqit
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.os.Looper
+import android.view.View
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.graphics.asAndroidBitmap
-import androidx.compose.ui.test.captureToImage
-import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onAllNodesWithText
-import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.onRoot
-import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import com.mstudio.mawaqit.data.Store
 import com.mstudio.mawaqit.ui.MqTheme
@@ -18,11 +15,12 @@ import com.mstudio.mawaqit.ui.screens.AdhkarScreen
 import com.mstudio.mawaqit.ui.screens.HomeScreen
 import com.mstudio.mawaqit.ui.screens.QuranReaderScreen
 import com.mstudio.mawaqit.ui.screens.QuranScreen
+import com.mstudio.mawaqit.ui.screens.ReciterPickerScreen
 import com.mstudio.mawaqit.ui.screens.RamadanScreen
 import org.junit.Before
-import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows
 import org.robolectric.annotation.Config
@@ -39,9 +37,6 @@ import java.io.FileOutputStream
 @Config(sdk = [33], qualifiers = "w411dp-h891dp-night-xxhdpi")
 class ScreenshotTest {
 
-    @get:Rule
-    val compose = createComposeRule()
-
     private val tafsir = mapOf(
             1 to "سورة الفاتحة سميت هذه السورة بالفاتحة؛ لأنه يفتتح بها القرآن العظيم، وتسمى المثاني؛ لأنها تقرأ في كل ركعة، ولها أسماء أخر. أبتدئ قراءة القرآن باسم الله مستعينا به، (اللهِ) علم على الرب -تبارك وتعالى- المعبود بحق دون سواه، وهو أخص أسماء الله تعالى، ولا يسمى به غيره سبحانه. (الرَّحْمَنِ) ذي الرحمة العامة الذي وسعت رحمته جميع الخلق، (الرَّحِيمِ) بالمؤمنين، وهما اسمان من أسمائه تعالى، يتضمنان إثبات صفة الرحمة لله تعالى كما يليق بجلاله.",
             2 to "(الحَمْدُ للهِ رَبِّ العَالَمِينَ) الثناء على الله بصفاته التي كلُّها أوصاف كمال، وبنعمه الظاهرة والباطنة، الدينية والدنيوية، وفي ضمنه أَمْرٌ لعباده أن يحمدوه، فهو المستحق له وحده، وهو سبحانه المنشئ للخلق، القائم بأمورهم، المربي لجميع خلقه بنعمه، ولأوليائه بالإيمان والعمل الصالح.",
@@ -54,9 +49,7 @@ class ScreenshotTest {
 
     @Before
     fun setUp() {
-        // Several screens run a once-a-second clock, so the test clock is driven by hand:
-        // an auto-advancing clock never goes idle and the capture would time out.
-        compose.mainClock.autoAdvance = false
+
         val ctx = ApplicationProvider.getApplicationContext<Context>()
         ctx.getSharedPreferences("mawaqit", Context.MODE_PRIVATE).edit()
             .putString("theme", "dark")
@@ -70,19 +63,28 @@ class ScreenshotTest {
         tafsir.forEach { (ayah, text) -> Store.db.saveTafsir(1, ayah, text) }
     }
 
+    private val width = 1080
+    private val height = 2340
+
     private fun settle() {
-        repeat(8) {
+        repeat(6) {
             Shadows.shadowOf(Looper.getMainLooper()).idle()
-            Thread.sleep(150)
-            compose.mainClock.advanceTimeBy(400)
-            Shadows.shadowOf(Looper.getMainLooper()).idle()
+            Thread.sleep(200)
         }
     }
 
     private fun shoot(name: String, content: @Composable () -> Unit) {
-        compose.setContent { MqTheme(dark = true) { content() } }
+        val activity = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
+        activity.setContent { MqTheme(dark = true) { content() } }
         settle()
-        val bmp = compose.onRoot().captureToImage().asAndroidBitmap()
+        val view: View = activity.window.decorView
+        val spec = View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY)
+        val specH = View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY)
+        view.measure(spec, specH)
+        view.layout(0, 0, width, height)
+        settle()
+        val bmp = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        view.draw(Canvas(bmp))
         val dir = File("build/shots").apply { mkdirs() }
         FileOutputStream(File(dir, "$name.png")).use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
@@ -93,14 +95,8 @@ class ScreenshotTest {
     }
 
     @Test
-    fun homeTools() {
-        compose.setContent { MqTheme(dark = true) { HomeScreen(onOpenQuran = {}, onOpenAdhkar = {}, onOpenRamadan = {}, onOpenSettings = {}) } }
-        settle()
-        runCatching { compose.onNodeWithText("الأدوات").performClick() }
-        settle()
-        val bmp = compose.onRoot().captureToImage().asAndroidBitmap()
-        val dir = File("build/shots").apply { mkdirs() }
-        FileOutputStream(File(dir, "2-tools.png")).use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    fun reciters() = shoot("2-reciters") {
+        ReciterPickerScreen(onBack = {}, onPicked = {})
     }
 
     @Test
