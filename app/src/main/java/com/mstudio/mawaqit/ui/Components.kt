@@ -308,7 +308,12 @@ fun MqToast(text: String, visible: Boolean) {
 }
 
 @Composable
-fun TopBar(title: String? = null, onBack: (() -> Unit)? = null, actions: @Composable () -> Unit = {}) {
+fun TopBar(
+    title: String? = null,
+    onBack: (() -> Unit)? = null,
+    titleStyle: androidx.compose.ui.text.TextStyle = MqType.screenTitle,
+    actions: @Composable () -> Unit = {}
+) {
     val c = LocalMqColors.current
     Row(
         Modifier.fillMaxWidth().padding(start = MqDims.margin, end = MqDims.margin, top = 8.dp, bottom = 8.dp),
@@ -317,7 +322,7 @@ fun TopBar(title: String? = null, onBack: (() -> Unit)? = null, actions: @Compos
         if (title != null) {
             // One line only: a long surah name used to wrap and run under the toolbar buttons.
             Text(
-                title, style = MqType.screenTitle, color = c.textPri,
+                title, style = titleStyle, color = c.textPri,
                 modifier = Modifier.weight(1f), textAlign = TextAlign.Start,
                 maxLines = 1, overflow = TextOverflow.Ellipsis
             )

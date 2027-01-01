@@ -331,7 +331,8 @@ fun QuranReaderScreen(
     }
 
     Column(Modifier.fillMaxSize().padding(horizontal = MqDims.margin)) {
-        TopBar(title = surah?.name ?: "القرآن", onBack = onBack) {
+        // A long surah name next to five toolbar buttons: a compact title keeps it readable.
+        TopBar(title = surah?.name ?: "القرآن", onBack = onBack, titleStyle = MqType.hero.copy(fontSize = 20.sp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Box(Modifier.size(38.dp).clip(RoundedCornerShape(13.dp)).background(if (QuranPlayer.playing) c.gold.copy(alpha = 0.18f) else c.surface).border(1.dp, if (QuranPlayer.playing) c.gold.copy(alpha = 0.6f) else c.border, RoundedCornerShape(13.dp)).clickable {
                     QuranPlayer.init(context)
