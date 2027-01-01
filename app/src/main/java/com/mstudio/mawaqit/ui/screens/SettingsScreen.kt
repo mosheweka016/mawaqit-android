@@ -146,6 +146,8 @@ fun SettingsScreen(
     }
     var theme by remember { mutableStateOf(Store.themeMode) }
     var notif by remember { mutableStateOf(Store.notifications) }
+    var showMorning by remember { mutableStateOf(false) }
+    var showEvening by remember { mutableStateOf(false) }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = MqDims.margin)) {
         TopBar(title = "الإعدادات", onBack = onBack)
@@ -188,6 +190,37 @@ fun SettingsScreen(
                         MqSwitch(Store.reminderFlags[key] ?: true) { Store.setReminderOn(key, it) }
                     }
                     if (i < Store.PRAYERS.lastIndex) Sep()
+                }
+                Sep()
+                Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("عدّاد الصلاة القادمة", style = MqType.body, color = c.textPri)
+                        Text("إشعار ثابت فيه عدّاد تنازلي للصلاة الجاية", style = MqType.label, color = c.textTer)
+                    }
+                    MqSwitch(Store.nextPrayerNotif) {
+                        Store.updateNextPrayerNotif(it)
+                        runCatching { com.mstudio.mawaqit.notify.NextPrayerNotification.refresh(appCtx) }
+                    }
+                }
+                Sep()
+                Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("تذكير أذكار الصباح والمساء", style = MqType.body, color = c.textPri)
+                        Text(
+                            "${clockLabel(Store.adhkarMorningMinutes)} و${clockLabel(Store.adhkarEveningMinutes)}",
+                            style = MqType.label, color = c.textTer
+                        )
+                    }
+                    MqSwitch(Store.adhkarReminders) {
+                        Store.updateAdhkarReminders(it)
+                        runCatching { com.mstudio.mawaqit.notify.AdhkarReminders.schedule(appCtx) }
+                    }
+                }
+                if (Store.adhkarReminders) {
+                    Sep()
+                    ListRow(MqIcon.Sparkle, "وقت تذكير الصباح", value = clockLabel(Store.adhkarMorningMinutes), onClick = { showMorning = true })
+                    Sep()
+                    ListRow(MqIcon.Moon, "وقت تذكير المساء", value = clockLabel(Store.adhkarEveningMinutes), onClick = { showEvening = true })
                 }
                 Sep()
                 ListRow(MqIcon.Clock, "تنبيه قبل الأذان", value = "${Store.preAdhanMinutes} دقائق", onClick = { showPre = true })
@@ -389,6 +422,22 @@ fun SettingsScreen(
     if (showCity) ChoiceSheet("الموقع", Cities.all.map { it.label }, Cities.all.indexOfFirst { it.label == Store.cityLabel }, { showCity = false }) { i ->
         Store.useCity(Cities.all[i]); showCity = false
     }
+    val morningTimes = listOf(5 * 60, 5 * 60 + 30, 6 * 60, 6 * 60 + 30, 7 * 60)
+    val eveningTimes = listOf(16 * 60, 17 * 60, 17 * 60 + 30, 18 * 60, 19 * 60)
+    if (showMorning) {
+        ChoiceSheet("تذكير أذكار الصباح", morningTimes.map { clockLabel(it) }, morningTimes.indexOf(Store.adhkarMorningMinutes).coerceAtLeast(0), { showMorning = false }) { i ->
+            Store.updateAdhkarTime(true, morningTimes[i])
+            showMorning = false
+            runCatching { com.mstudio.mawaqit.notify.AdhkarReminders.schedule(appCtx) }
+        }
+    }
+    if (showEvening) {
+        ChoiceSheet("تذكير أذكار المساء", eveningTimes.map { clockLabel(it) }, eveningTimes.indexOf(Store.adhkarEveningMinutes).coerceAtLeast(0), { showEvening = false }) { i ->
+            Store.updateAdhkarTime(false, eveningTimes[i])
+            showEvening = false
+            runCatching { com.mstudio.mawaqit.notify.AdhkarReminders.schedule(appCtx) }
+        }
+    }
     if (showPre) {
         val preOpts = listOf(0, 1, 5, 10, 15, 20)
         val preLabels = listOf("بدون", "دقيقة واحدة (للتجربة)", "5 دقائق", "10 دقائق", "15 دقيقة", "20 دقيقة")
@@ -538,4 +587,17 @@ private fun locateNow(ctx: android.content.Context, onDone: (Boolean, Double, Do
 private fun Sep() {
     val c = LocalMqColors.current
     Box(Modifier.fillMaxWidth().height(1.dp).background(c.border))
+}
+
+/** Minutes after midnight as a 12-hour clock label, matching the rest of the app. */
+private fun clockLabel(minutes: Int): String {
+    val h = (minutes / 60) % 24
+    val m = minutes % 60
+    val suffix = if (h < 12) "ص" else "م"
+    val h12 = when {
+        h == 0 -> 12
+        h > 12 -> h - 12
+        else -> h
+    }
+    return if (m == 0) "$h12 $suffix" else "$h12:${m.toString().padStart(2, '0')} $suffix"
 }

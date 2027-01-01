@@ -133,6 +133,7 @@ object Adhan {
 
     fun reschedule(context: Context, days: Int = DAYS) {
         cancelAll(context, days)
+        runCatching { NextPrayerNotification.refresh(context) }
         if (!Store.notifications) return
         ensureChannels(context)
         val am = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
@@ -172,6 +173,7 @@ class AdhanReceiver : BroadcastReceiver() {
             Store.init(context)
         } catch (t: Throwable) {
         }
+        runCatching { NextPrayerNotification.refresh(context) }
         if (!Store.notifications) return
         val allowed = if (reminder) Store.isReminderOn(prayer) else Store.isAdhanOn(prayer)
         if (!allowed) return
@@ -241,6 +243,8 @@ class BootReceiver : BroadcastReceiver() {
                 Store.init(context)
                 Adhan.reschedule(context)
                 refreshWidgets(context)
+                NextPrayerNotification.refresh(context)
+                AdhkarReminders.schedule(context)
             } catch (t: Throwable) {
             }
         }

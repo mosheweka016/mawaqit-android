@@ -68,19 +68,20 @@ import com.mstudio.mawaqit.ui.screens.DownloadsScreen
 import com.mstudio.mawaqit.ui.screens.FavoritesScreen
 import com.mstudio.mawaqit.ui.screens.NowPlayingBar
 import com.mstudio.mawaqit.ui.screens.QuranScreen
+import com.mstudio.mawaqit.ui.screens.MushafScreen
 import com.mstudio.mawaqit.ui.screens.SettingsScreen
 
 private data class Tab(val id: String, val label: String, val icon: MqIcon)
 
 @Composable
-fun AppRoot(startEntered: Boolean, googleReady: Boolean) {
+fun AppRoot(startEntered: Boolean, googleReady: Boolean, startAdhkar: String? = null) {
     // rememberSaveable: rotating the phone used to throw everything back to the home tab.
     var entered by rememberSaveable { mutableStateOf(startEntered) }
     var tab by rememberSaveable { mutableStateOf("home") }
-    var route by rememberSaveable { mutableStateOf<String?>(null) }
+    var route by rememberSaveable { mutableStateOf<String?>(if (startAdhkar != null) "adhkar" else null) }
     var routeArg by rememberSaveable { mutableStateOf(0) }
     var routeAyah by rememberSaveable { mutableStateOf(0) }
-    var routeId by rememberSaveable { mutableStateOf("") }
+    var routeId by rememberSaveable { mutableStateOf(startAdhkar ?: "") }
     // The Hijri month the calendar was showing when the moon-sighting screen was opened.
     var routeMonth by rememberSaveable { mutableStateOf(0) }
     var routeYear by rememberSaveable { mutableStateOf(0) }
@@ -243,7 +244,14 @@ fun AppRoot(startEntered: Boolean, googleReady: Boolean) {
                                 onTerms = { route = "terms" },
                                 onOpenReciters = { route = "reciters" }
                             )
-                            route == "reader" -> QuranReaderScreen(surahNumber = routeArg, startAyah = routeAyah, onBack = { route = null }, onOpenReciters = { route = "reciters" })
+                            route == "reader" -> QuranReaderScreen(
+                                surahNumber = routeArg,
+                                startAyah = routeAyah,
+                                onBack = { route = null },
+                                onOpenReciters = { route = "reciters" },
+                                onOpenMushafPage = { p -> routeArg = p; routeAyah = 0; route = "mushaf" }
+                            )
+                            route == "mushaf" -> MushafScreen(startPage = routeArg.coerceAtLeast(1), onBack = { route = null })
                             route == "reciters" -> ReciterPickerScreen(onBack = { route = null }, onPicked = { route = null })
                             route == "downloads" -> DownloadsScreen(onBack = { route = null }, onOpenReciters = { route = "reciters" })
                             route == "favorites" -> FavoritesScreen(onBack = { route = null }, onOpen = { n, a -> routeArg = n; routeAyah = a; route = "reader" })
@@ -291,7 +299,8 @@ fun AppRoot(startEntered: Boolean, googleReady: Boolean) {
                                     onOpenSurah = { n, a -> routeArg = n; routeAyah = a; route = "reader" },
                                     onOpenReciters = { route = "reciters" },
                                     onOpenDownloads = { route = "downloads" },
-                                    onOpenFavorites = { route = "favorites" }
+                                    onOpenFavorites = { route = "favorites" },
+                                    onOpenMushaf = { routeArg = 1; routeAyah = 0; route = "mushaf" }
                                 )
                                 "adhkar" -> Scrollable { AdhkarScreen(onOpenCategory = { id -> routeId = id; route = "adhkar" }) }
                                 else -> Scrollable { ProfileScreen(onOpenSettings = { route = "settings" }, onOpenBookmarks = { route = "bookmarks" }) }

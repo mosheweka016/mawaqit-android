@@ -11,8 +11,8 @@ android {
         applicationId = "com.mstudio.mawaqit"
         minSdk = 26
         targetSdk = 34
-        versionCode = 26
-        versionName = "1.10.8"
+        versionCode = 27
+        versionName = "1.10.9"
         resourceConfigurations += listOf("ar")
         // Crash-report key comes from the CI secret, never from the source tree.
         val web3 = System.getenv("WEB3FORMS_KEY") ?: ""

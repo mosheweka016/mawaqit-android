@@ -23,6 +23,12 @@ object Store {
     var themeMode by mutableStateOf("auto") // auto | light | dark
     var adhanSound by mutableStateOf("adhan")
     var notifications by mutableStateOf(true)
+    /** The permanent countdown to the next prayer. */
+    var nextPrayerNotif by mutableStateOf(true)
+    /** Morning and evening adhkar reminders, in minutes after midnight. */
+    var adhkarReminders by mutableStateOf(false)
+    var adhkarMorningMinutes by mutableStateOf(390)
+    var adhkarEveningMinutes by mutableStateOf(1080)
     var preAdhanMinutes by mutableStateOf(10)
     var guest by mutableStateOf(true)
     var userName by mutableStateOf("زائر")
@@ -60,6 +66,10 @@ object Store {
         themeMode = prefs.getString("theme", "auto") ?: "auto"
         adhanSound = prefs.getString("adhan_sound", "adhan") ?: "adhan"
         notifications = prefs.getBoolean("notifications", true)
+        nextPrayerNotif = prefs.getBoolean("next_prayer_notif", true)
+        adhkarReminders = prefs.getBoolean("adhkar_reminders", false)
+        adhkarMorningMinutes = prefs.getInt("adhkar_morning", 390)
+        adhkarEveningMinutes = prefs.getInt("adhkar_evening", 1080)
         preAdhanMinutes = prefs.getInt("pre_adhan", 10)
         guest = prefs.getBoolean("guest", true)
         userName = prefs.getString("name", "زائر") ?: "زائر"
@@ -209,6 +219,21 @@ object Store {
     fun updateInlineTafsir(on: Boolean) { inlineTafsir = on; prefs.edit().putBoolean("inline_tafsir", on).apply() }
 
     fun applyTheme(mode: String) { themeMode = mode; prefs.edit().putString("theme", mode).apply() }
+    fun updateAdhkarReminders(v: Boolean) {
+        adhkarReminders = v
+        prefs.edit().putBoolean("adhkar_reminders", v).apply()
+    }
+
+    fun updateAdhkarTime(morning: Boolean, minutes: Int) {
+        if (morning) adhkarMorningMinutes = minutes else adhkarEveningMinutes = minutes
+        prefs.edit().putInt(if (morning) "adhkar_morning" else "adhkar_evening", minutes).apply()
+    }
+
+    fun updateNextPrayerNotif(v: Boolean) {
+        nextPrayerNotif = v
+        prefs.edit().putBoolean("next_prayer_notif", v).apply()
+    }
+
     fun updateNotifications(v: Boolean) { notifications = v; prefs.edit().putBoolean("notifications", v).apply(); rescheduleAlarms() }
     fun updatePreAdhan(v: Int) { preAdhanMinutes = v; prefs.edit().putInt("pre_adhan", v).apply(); rescheduleAlarms() }
     fun updateAdhanSound(v: String) { adhanSound = v; prefs.edit().putString("adhan_sound", v).apply(); rescheduleAlarms() }

@@ -15,8 +15,10 @@ import com.mstudio.mawaqit.ui.screens.AdhkarScreen
 import com.mstudio.mawaqit.ui.screens.HomeScreen
 import com.mstudio.mawaqit.ui.screens.QuranReaderScreen
 import com.mstudio.mawaqit.ui.screens.QuranScreen
+import com.mstudio.mawaqit.ui.screens.MushafScreen
 import com.mstudio.mawaqit.ui.screens.ReciterPickerScreen
 import com.mstudio.mawaqit.ui.screens.RamadanScreen
+import com.mstudio.mawaqit.ui.screens.SettingsScreen
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -112,6 +114,16 @@ class ScreenshotTest {
     @Test
     fun adhkar() = shoot("5-adhkar") {
         AdhkarScreen(onOpenCategory = {})
+    }
+
+    @Test
+    fun mushaf() = shoot("7-mushaf") {
+        MushafScreen(startPage = 2, onBack = {})
+    }
+
+    @Test
+    fun settings() = shoot("8-settings") {
+        SettingsScreen(onBack = {}, onClearData = {})
     }
 
     @Test

@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mstudio.mawaqit.data.Audio
 import com.mstudio.mawaqit.data.Downloader
+import com.mstudio.mawaqit.data.MushafPages
 import com.mstudio.mawaqit.data.QuranPlayer
 import com.mstudio.mawaqit.data.QuranRepo
 import com.mstudio.mawaqit.data.Reciters
@@ -72,7 +73,8 @@ fun QuranScreen(
     onOpenSurah: (Int, Int) -> Unit,
     onOpenReciters: () -> Unit,
     onOpenDownloads: () -> Unit,
-    onOpenFavorites: () -> Unit
+    onOpenFavorites: () -> Unit,
+    onOpenMushaf: () -> Unit = {}
 ) {
     val c = LocalMqColors.current
     val context = LocalContext.current
@@ -132,6 +134,9 @@ fun QuranScreen(
             Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 LibraryChip("التحميلات", MqIcon.Download, Modifier.weight(1f)) { onOpenDownloads() }
                 LibraryChip("المفضلة والقوائم", MqIcon.Bookmark, Modifier.weight(1f)) { onOpenFavorites() }
+            }
+            Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                LibraryChip("وضع المصحف — صفحة صفحة", MqIcon.Book, Modifier.weight(1f)) { onOpenMushaf() }
             }
         }
 
@@ -238,7 +243,8 @@ fun QuranReaderScreen(
     surahNumber: Int,
     startAyah: Int = 0,
     onBack: () -> Unit,
-    onOpenReciters: () -> Unit = {}
+    onOpenReciters: () -> Unit = {},
+    onOpenMushafPage: (Int) -> Unit = {}
 ) {
     val c = LocalMqColors.current
     val context = LocalContext.current
@@ -334,6 +340,11 @@ fun QuranReaderScreen(
         // A long surah name next to five toolbar buttons: a compact title keeps it readable.
         TopBar(title = surah?.name ?: "القرآن", onBack = onBack, titleStyle = MqType.hero.copy(fontSize = 20.sp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Box(Modifier.size(38.dp).clip(RoundedCornerShape(13.dp)).background(c.surface).border(1.dp, c.border, RoundedCornerShape(13.dp)).clickable {
+                    onOpenMushafPage(MushafPages.pageOf(context, surahNumber, if (QuranPlayer.ayah > 0) QuranPlayer.ayah else (if (startAyah > 0) startAyah else 1)))
+                }, contentAlignment = Alignment.Center) {
+                    MqIc(MqIcon.Book, 17.dp, c.textSec)
+                }
                 Box(Modifier.size(38.dp).clip(RoundedCornerShape(13.dp)).background(if (QuranPlayer.playing) c.gold.copy(alpha = 0.18f) else c.surface).border(1.dp, if (QuranPlayer.playing) c.gold.copy(alpha = 0.6f) else c.border, RoundedCornerShape(13.dp)).clickable {
                     QuranPlayer.init(context)
                     QuranPlayer.toggle(surahNumber, 1)

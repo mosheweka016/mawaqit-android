@@ -46,6 +46,8 @@
             android:theme="@style/Theme.Mawaqit" />
 
         <receiver android:name=".notify.AdhanReceiver" android:exported="false" />
+        <receiver android:name=".notify.NextPrayerReceiver" android:exported="false" />
+        <receiver android:name=".notify.AdhkarReminderReceiver" android:exported="false" />
 
         <receiver android:name=".notify.MawaqitWidget" android:exported="false">
             <intent-filter>

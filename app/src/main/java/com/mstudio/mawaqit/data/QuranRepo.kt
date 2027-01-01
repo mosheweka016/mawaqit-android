@@ -87,3 +87,46 @@ object QuranRepo {
         return out
     }
 }
+
+/** One ayah as it sits on a mushaf page. */
+data class AyahRef(val surah: Int, val ayah: Int, val text: String, val surahName: String)
+
+object MushafPages {
+    const val TOTAL = 604
+
+    @Volatile
+    private var index: Map<Int, List<AyahRef>>? = null
+
+    /** page number -> its ayahs, in reading order. Built once from the surah data. */
+    fun index(context: Context): Map<Int, List<AyahRef>> {
+        index?.let { return it }
+        synchronized(this) {
+            index?.let { return it }
+            val map = LinkedHashMap<Int, MutableList<AyahRef>>()
+            QuranRepo.all(context).forEach { s ->
+                s.ayahs.forEachIndexed { i, text ->
+                    val page = s.pages.getOrNull(i) ?: return@forEachIndexed
+                    map.getOrPut(page) { ArrayList() }.add(AyahRef(s.number, i + 1, text, s.name))
+                }
+            }
+            val built = map.toSortedMap()
+            index = built
+            return built
+        }
+    }
+
+    fun page(context: Context, page: Int): List<AyahRef> = index(context)[page].orEmpty()
+
+    /** The page a given ayah is printed on, or 1 when it is unknown. */
+    fun pageOf(context: Context, surah: Int, ayah: Int): Int {
+        val s = QuranRepo.surah(context, surah) ?: return 1
+        return s.pages.getOrNull(ayah - 1) ?: s.pages.firstOrNull() ?: 1
+    }
+
+    /** The first surah that starts on this page, for the page header. */
+    fun heading(context: Context, page: Int): String {
+        val first = page(context, page).firstOrNull() ?: return ""
+        val s = QuranRepo.surah(context, first.surah)
+        return s?.name ?: first.surahName
+    }
+}
