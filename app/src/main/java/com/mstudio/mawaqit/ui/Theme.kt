@@ -78,6 +78,15 @@ val PlexFamily: FontFamily = FontFamily(
     Font(R.font.plex_bold, FontWeight.Bold)
 )
 
+/**
+ * Scheherazade New (SIL, OFL): drawn for the Uthmani text, and its waqf marks render as the small
+ * marks they are. Amiri draws U+06DB as a cluster that reads like a word, so the mushaf page uses
+ * this font while the rest of the app keeps Amiri.
+ */
+val MushafFamily: FontFamily = FontFamily(
+    Font(R.font.scheherazade_regular, FontWeight.Normal)
+)
+
 val AmiriFamily: FontFamily = FontFamily(
     Font(R.font.amiri_regular, FontWeight.Normal),
     Font(R.font.amiri_bold, FontWeight.Bold)

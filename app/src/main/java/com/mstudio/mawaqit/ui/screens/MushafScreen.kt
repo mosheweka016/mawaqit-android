@@ -126,6 +126,7 @@ fun MushafScreen(startPage: Int, onBack: () -> Unit) {
                                 }
                             },
                             style = MqType.verse.copy(
+                                fontFamily = com.mstudio.mawaqit.ui.MushafFamily,
                                 fontSize = (24 * fontSize).sp,
                                 lineHeight = (50 * fontSize).sp,
                                 textAlign = TextAlign.Justify,
