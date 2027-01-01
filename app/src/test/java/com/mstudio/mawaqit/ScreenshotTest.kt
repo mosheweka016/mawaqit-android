@@ -54,6 +54,9 @@ class ScreenshotTest {
 
     @Before
     fun setUp() {
+        // Several screens run a once-a-second clock, so the test clock is driven by hand:
+        // an auto-advancing clock never goes idle and the capture would time out.
+        compose.mainClock.autoAdvance = false
         val ctx = ApplicationProvider.getApplicationContext<Context>()
         ctx.getSharedPreferences("mawaqit", Context.MODE_PRIVATE).edit()
             .putString("theme", "dark")
@@ -68,10 +71,11 @@ class ScreenshotTest {
     }
 
     private fun settle() {
-        repeat(6) {
+        repeat(8) {
             Shadows.shadowOf(Looper.getMainLooper()).idle()
-            Thread.sleep(250)
-            compose.waitForIdle()
+            Thread.sleep(150)
+            compose.mainClock.advanceTimeBy(400)
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
         }
     }
 
