@@ -6,7 +6,7 @@ on:
 jobs:
   shots:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -14,23 +14,12 @@ jobs:
           distribution: temurin
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v3
-      - name: Build debug APK
+      - name: Render screens
         env:
           WEB3FORMS_KEY: ${{ secrets.WEB3FORMS_KEY }}
-        run: gradle :app:assembleDebug --no-daemon
-      - name: Emulator and screenshots
-        uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 30
-          target: default
-          arch: x86_64
-          profile: pixel_4
-          emulator-boot-timeout: 1800
-          disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
-          script: bash tools/shots.sh
+        run: gradle :app:testDebugUnitTest --tests "com.mstudio.mawaqit.ScreenshotTest" --no-daemon --info
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: app-shots
-          path: shots
+          path: app/build/shots
