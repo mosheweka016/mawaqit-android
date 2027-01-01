@@ -31,6 +31,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -98,14 +99,12 @@ fun MushafScreen(startPage: Int, onBack: () -> Unit) {
                     }
                     return@Column
                 }
-                // Header: which surah this page belongs to, and the page number.
-                Row(
-                    Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(heading, style = MqType.cardTitle, color = c.gold, modifier = Modifier.weight(1f))
-                    Text("صفحة ${arabicPageNumber(page)}", style = MqType.label, color = c.textTer)
-                }
+                // Header: the surah this page belongs to, on its own line so nothing collides.
+                Text(
+                    heading, style = MqType.cardTitle, color = c.gold,
+                    modifier = Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 6.dp),
+                    textAlign = TextAlign.Center
+                )
                 Box(
                     Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(18.dp))
                         .background(c.surface)
@@ -114,27 +113,33 @@ fun MushafScreen(startPage: Int, onBack: () -> Unit) {
                         Modifier.fillMaxSize().verticalScroll(rememberScrollState())
                             .padding(horizontal = 16.dp, vertical = 14.dp)
                     ) {
+                        // One paragraph for the whole page, so every line but the last is stretched
+                        // to the full width the way a printed mushaf is.
                         Text(
                             buildString {
-                                var lastSurah = -1
                                 ayahs.forEach { a ->
-                                    if (a.surah != lastSurah) {
-                                        lastSurah = a.surah
-                                        if (isNotEmpty()) append("\n\n")
-                                        append("سورة ${a.surahName}\n")
-                                    }
                                     append(a.text)
                                     append(" ﴿")
                                     append(arabicPageNumber(a.ayah))
                                     append("﴾ ")
                                 }
                             },
-                            style = MqType.verse.copy(fontSize = (23 * fontSize).sp, lineHeight = (46 * fontSize).sp),
+                            style = MqType.verse.copy(
+                                fontSize = (23 * fontSize).sp,
+                                lineHeight = (46 * fontSize).sp,
+                                textAlign = TextAlign.Justify,
+                                lineBreak = LineBreak.Paragraph
+                            ),
                             color = c.textPri,
-                            textAlign = TextAlign.Justify,
                             modifier = Modifier.fillMaxWidth()
                         )
-                        Spacer(Modifier.height(12.dp))
+                        Spacer(Modifier.height(14.dp))
+                        Text(
+                            arabicPageNumber(page),
+                            style = MqType.label, color = c.textTer,
+                            modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center
+                        )
+                        Spacer(Modifier.height(6.dp))
                     }
                 }
                 Spacer(Modifier.height(6.dp))
