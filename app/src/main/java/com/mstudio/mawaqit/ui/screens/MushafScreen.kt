@@ -1,5 +1,6 @@
 package com.mstudio.mawaqit.ui.screens
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -48,6 +49,7 @@ import kotlinx.coroutines.withContext
  * The mushaf the way it is printed: one page at a time, 604 pages, swiped left and right.
  * The page numbers come from the same text file the reader uses, so the two views agree.
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun MushafScreen(startPage: Int, onBack: () -> Unit) {
     val c = LocalMqColors.current
