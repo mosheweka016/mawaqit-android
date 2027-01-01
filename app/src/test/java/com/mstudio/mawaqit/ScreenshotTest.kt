@@ -36,7 +36,7 @@ import java.io.FileOutputStream
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [33], qualifiers = "w411dp-h891dp-xxhdpi-night")
+@Config(sdk = [33], qualifiers = "w411dp-h891dp-night-xxhdpi")
 class ScreenshotTest {
 
     @get:Rule
