@@ -36,6 +36,11 @@ import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import kotlinx.coroutines.delay
 import android.app.Activity
 import com.mstudio.mawaqit.data.GoogleFlow
 import com.mstudio.mawaqit.data.RemoteConfig
@@ -94,6 +99,26 @@ fun AppRoot(startEntered: Boolean, googleReady: Boolean) {
     // Every screen is a route inside one activity, so the system back button has to pop the route
     // instead of closing the app.
     BackHandler(enabled = route != null) { route = null }
+
+    // The date the screens are drawn for. It is re-read when the app comes back to the foreground
+    // and once a minute while it is open, so a section that opens on a given date (Ramadan) unlocks
+    // by itself instead of waiting for the next restart.
+    var today by remember { mutableStateOf(java.time.LocalDate.now()) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) today = java.time.LocalDate.now()
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(60_000)
+            val now = java.time.LocalDate.now()
+            if (now != today) today = now
+        }
+    }
 
     val activity = LocalContext.current as? Activity
     val scope = rememberCoroutineScope()
@@ -254,7 +279,7 @@ fun AppRoot(startEntered: Boolean, googleReady: Boolean) {
                                     onOpenCalendar = { route = "calendar" },
                                     onOpenMoon = { routeYear = 0; routeMonth = 0; route = "moonsighting" }
                                 ) }
-                                "ramadan" -> if (!com.mstudio.mawaqit.data.Ramadan.isOpen(java.time.LocalDate.now())) {
+                                "ramadan" -> if (!com.mstudio.mawaqit.data.Ramadan.isOpen(today)) {
                                     Scrollable { RamadanLockedScreen() }
                                 } else Scrollable {
                                     RamadanScreen(
