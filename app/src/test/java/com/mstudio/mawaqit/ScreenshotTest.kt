@@ -18,6 +18,7 @@ import com.mstudio.mawaqit.ui.screens.QuranScreen
 import com.mstudio.mawaqit.ui.screens.MushafScreen
 import com.mstudio.mawaqit.ui.screens.HifzScreen
 import com.mstudio.mawaqit.ui.screens.WirdScreen
+import com.mstudio.mawaqit.ui.screens.OccasionsScreen
 import com.mstudio.mawaqit.ui.screens.ReciterPickerScreen
 import com.mstudio.mawaqit.ui.screens.RamadanScreen
 import com.mstudio.mawaqit.ui.screens.SettingsScreen
@@ -162,6 +163,22 @@ class ScreenshotTest {
     fun readerEnglish() = shoot("11-reader-en") {
         com.mstudio.mawaqit.data.Store.updateShowTranslation(true)
         QuranReaderScreen(surahNumber = 1, startAyah = 0, onBack = {}, onOpenReciters = {})
+    }
+
+    @Test
+    fun occasions() = shoot("14-occasions") {
+        OccasionsScreen(onBack = {})
+    }
+
+    /** The picture the share button builds, saved straight from the renderer. */
+    @Test
+    fun ayahCard() {
+        val ctx = ApplicationProvider.getApplicationContext<Context>()
+        val ref = com.mstudio.mawaqit.data.DailyAyah.of(ctx, java.time.LocalDate.now())
+            ?: com.mstudio.mawaqit.data.AyahRef(2, 255, "اللَّهُ لَا إِلَٰهَ إِلَّا هُوَ الْحَيُّ الْقَيُّومُ", "البقرة")
+        val bmp = com.mstudio.mawaqit.data.AyahShare.render(ctx, ref)
+        val dir = File("build/shots").apply { mkdirs() }
+        FileOutputStream(File(dir, "15-ayah-card.png")).use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
     @Test
