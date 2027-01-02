@@ -105,6 +105,7 @@ class ScreenshotTest {
 
     @Test
     fun quran() = shoot("3-quran") {
+        com.mstudio.mawaqit.data.QuranRepo.all(ApplicationProvider.getApplicationContext())
         QuranScreen(onOpenSurah = { _, _ -> }, onOpenReciters = {}, onOpenDownloads = {}, onOpenFavorites = {})
     }
 

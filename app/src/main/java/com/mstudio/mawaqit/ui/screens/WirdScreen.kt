@@ -45,17 +45,12 @@ import kotlinx.coroutines.withContext
 import java.time.LocalDate
 import kotlin.math.ceil
 
-private fun ar(n: Int): String {
-    val d = charArrayOf('٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩')
-    return n.toString().map { d[it - '0'] }.joinToString("")
-}
-
 private fun dateLabel(d: LocalDate): String {
     val months = listOf(
         "يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو",
         "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"
     )
-    return "${ar(d.dayOfMonth)} ${months[d.monthValue - 1]}"
+    return "${d.dayOfMonth} ${months[d.monthValue - 1]}"
 }
 
 /**
@@ -101,7 +96,7 @@ fun WirdScreen(onBack: () -> Unit, onOpenMushaf: (Int) -> Unit = {}) {
                             Text("اختار خطة الختمة", style = MqType.cardTitle, color = c.textPri)
                             Spacer(Modifier.height(4.dp))
                             Text(
-                                "المصحف ${ar(total)} صفحة. اختار في كام يوم تحب تختم، وأنا هحسبلك وردك اليومي.",
+                                "المصحف $total صفحة. اختار في كام يوم تحب تختم، وأنا هحسبلك وردك اليومي.",
                                 style = MqType.helper, color = c.textSec
                             )
                         }
@@ -116,9 +111,9 @@ fun WirdScreen(onBack: () -> Unit, onOpenMushaf: (Int) -> Unit = {}) {
                         }) {
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                 Column(Modifier.weight(1f)) {
-                                    Text("ختمة في ${ar(d)} يوم", style = MqType.cardTitle, color = c.textPri)
+                                    Text("ختمة في $d يوم", style = MqType.cardTitle, color = c.textPri)
                                     Text(
-                                        "${ar(ceil(total.toDouble() / d).toInt())} صفحة في اليوم",
+                                        "${ceil(total.toDouble() / d).toInt()} صفحة في اليوم",
                                         style = MqType.label, color = c.textTer
                                     )
                                 }
@@ -134,7 +129,7 @@ fun WirdScreen(onBack: () -> Unit, onOpenMushaf: (Int) -> Unit = {}) {
                                     Text("وردك النهارده", style = MqType.label, color = c.textTer)
                                     Text(
                                         if (todayTargetLeft == 0) "خلصت ورد النهارده ✓"
-                                        else "${ar(todayTargetLeft)} صفحة فاضلة",
+                                        else "$todayTargetLeft صفحة فاضلة",
                                         style = MqType.cardTitle, color = if (todayTargetLeft == 0) c.gold else c.textPri
                                     )
                                 }
@@ -144,7 +139,7 @@ fun WirdScreen(onBack: () -> Unit, onOpenMushaf: (Int) -> Unit = {}) {
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Text(
-                                        "${ar(readToday)}/${ar(perDay)}",
+                                        "$readToday/$perDay",
                                         style = MqType.label, color = c.gold
                                     )
                                 }
@@ -156,8 +151,8 @@ fun WirdScreen(onBack: () -> Unit, onOpenMushaf: (Int) -> Unit = {}) {
                             )
                             Spacer(Modifier.height(10.dp))
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Labeled("الخطة", "ختمة في ${ar(plan)} يوم")
-                                Labeled("اليومي", "${ar(perDay)} صفحة")
+                                Labeled("الخطة", "ختمة في $plan يوم")
+                                Labeled("اليومي", "$perDay صفحة")
                                 Labeled("الختمة", finishDate?.let { dateLabel(it) } ?: "—")
                             }
                         }
@@ -167,7 +162,7 @@ fun WirdScreen(onBack: () -> Unit, onOpenMushaf: (Int) -> Unit = {}) {
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                 Text("تقدّم الختمة", style = MqType.cardTitle, color = c.textPri, modifier = Modifier.weight(1f))
                                 Text(
-                                    "${ar((fraction * 100).toInt())}%",
+                                    "${(fraction * 100).toInt()}%",
                                     style = MqType.cardTitle, color = c.gold
                                 )
                             }
@@ -175,7 +170,7 @@ fun WirdScreen(onBack: () -> Unit, onOpenMushaf: (Int) -> Unit = {}) {
                             ProgressBar(fraction, Modifier.fillMaxWidth(), height = 10.dp)
                             Spacer(Modifier.height(8.dp))
                             Text(
-                                "قريت ${ar(readSince)} من ${ar(total)} صفحة من ${startDate?.let { dateLabel(it) } ?: "بداية الخطة"}",
+                                "قريت $readSince من $total صفحة من ${startDate?.let { dateLabel(it) } ?: "بداية الخطة"}",
                                 style = MqType.label, color = c.textSec
                             )
                         }
@@ -214,7 +209,7 @@ fun WirdScreen(onBack: () -> Unit, onOpenMushaf: (Int) -> Unit = {}) {
                         runCatching { dateLabel(LocalDate.parse(day)) }.getOrDefault(day),
                         style = MqType.body, color = c.textPri, modifier = Modifier.weight(1f)
                     )
-                    Text("${ar(pages)} صفحة", style = MqType.label, color = if (pages >= perDay) c.gold else c.textSec)
+                    Text("$pages صفحة", style = MqType.label, color = if (pages >= perDay) c.gold else c.textSec)
                 }
             }
             item { Spacer(Modifier.height(12.dp)) }

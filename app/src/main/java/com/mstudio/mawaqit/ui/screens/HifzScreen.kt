@@ -62,7 +62,7 @@ private fun whenDue(day: String): String {
         days <= 0L -> "مستحق النهارده"
         days == 1L -> "بكرة"
         days == 2L -> "بعد بكرة"
-        else -> "بعد ${ar(days.toInt())} يوم"
+        else -> "بعد $days يوم"
     }
 }
 
@@ -187,7 +187,7 @@ fun HifzScreen(onBack: () -> Unit) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 StepBox { fromAyah = (fromAyah - 1).coerceAtLeast(1) }
                                 Text(
-                                    ar(fromAyah), style = MqType.cardTitle, color = c.textPri,
+                                    "$fromAyah", style = MqType.cardTitle, color = c.textPri,
                                     modifier = Modifier.padding(horizontal = 14.dp)
                                 )
                                 StepBox(plus = true) { fromAyah = (fromAyah + 1).coerceAtMost(toAyah) }
@@ -196,7 +196,7 @@ fun HifzScreen(onBack: () -> Unit) {
                                 Spacer(Modifier.width(10.dp))
                                 StepBox { toAyah = (toAyah - 1).coerceAtLeast(fromAyah) }
                                 Text(
-                                    ar(toAyah), style = MqType.cardTitle, color = c.textPri,
+                                    "$toAyah", style = MqType.cardTitle, color = c.textPri,
                                     modifier = Modifier.padding(horizontal = 14.dp)
                                 )
                                 StepBox(plus = true) { toAyah = (toAyah + 1).coerceAtMost(s.ayahs.size) }
@@ -231,7 +231,7 @@ fun HifzScreen(onBack: () -> Unit) {
                                 Column(Modifier.weight(1f)) {
                                     Text(name, style = MqType.cardTitle, color = c.textPri)
                                     Text(
-                                        "الآيات ${ar(r.from)}–${ar(r.to)} · ${whenDue(r.nextReview)}",
+                                        "الآيات ${r.from}–${r.to} · ${whenDue(r.nextReview)}",
                                         style = MqType.label, color = c.textTer
                                     )
                                 }
@@ -258,7 +258,7 @@ fun HifzScreen(onBack: () -> Unit) {
                             ProgressBar((r.step / 5f).coerceIn(0f, 1f), Modifier.fillMaxWidth())
                             Spacer(Modifier.height(4.dp))
                             Text(
-                                if (r.step >= 5) "ثابت — آخر مرحلة" else "المرحلة ${ar(r.step)} من ${ar(5)}",
+                                if (r.step >= 5) "ثابت — آخر مرحلة" else "المرحلة ${r.step} من 5",
                                 style = MqType.label, color = c.textTer
                             )
                         }

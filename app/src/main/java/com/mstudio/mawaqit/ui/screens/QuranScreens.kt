@@ -436,7 +436,10 @@ fun QuranReaderScreen(
                         if (en.isNotBlank()) {
                             Text(
                                 en,
-                                style = MqType.body.copy(fontSize = 13.sp, lineHeight = 21.sp),
+                                style = MqType.body.copy(
+                                    fontSize = 13.sp, lineHeight = 21.sp,
+                                    textDirection = androidx.compose.ui.text.style.TextDirection.Ltr
+                                ),
                                 color = c.textSec,
                                 modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 2.dp),
                                 textAlign = TextAlign.Start
