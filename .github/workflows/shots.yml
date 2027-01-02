@@ -2,6 +2,11 @@ name: App screenshots
 
 on:
   workflow_dispatch:
+    inputs:
+      tests:
+        description: 'Test filter inside ScreenshotTest (empty = every screen)'
+        required: false
+        default: '' 
 
 jobs:
   shots:
@@ -17,7 +22,13 @@ jobs:
       - name: Render screens
         env:
           WEB3FORMS_KEY: ${{ secrets.WEB3FORMS_KEY }}
-        run: gradle :app:testDebugUnitTest --tests "com.mstudio.mawaqit.ScreenshotTest" --no-daemon --info
+        run: |
+          FILTER="${{ inputs.tests }}"
+          if [ -z "$FILTER" ]; then
+            gradle :app:testDebugUnitTest --tests "com.mstudio.mawaqit.ScreenshotTest" --no-daemon --info
+          else
+            gradle :app:testDebugUnitTest --tests "com.mstudio.mawaqit.ScreenshotTest.$FILTER" --no-daemon --info
+          fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:
