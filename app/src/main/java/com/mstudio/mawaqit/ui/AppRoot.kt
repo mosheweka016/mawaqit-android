@@ -70,6 +70,7 @@ import com.mstudio.mawaqit.ui.screens.NowPlayingBar
 import com.mstudio.mawaqit.ui.screens.QuranScreen
 import com.mstudio.mawaqit.ui.screens.MushafScreen
 import com.mstudio.mawaqit.ui.screens.HifzScreen
+import com.mstudio.mawaqit.ui.screens.OccasionsScreen
 import com.mstudio.mawaqit.ui.screens.WirdScreen
 import com.mstudio.mawaqit.ui.screens.SettingsScreen
 
@@ -255,6 +256,7 @@ fun AppRoot(startEntered: Boolean, googleReady: Boolean, startAdhkar: String? = 
                             )
                             route == "mushaf" -> MushafScreen(startPage = routeArg.coerceAtLeast(1), onBack = { route = null })
                             route == "hifz" -> HifzScreen(onBack = { route = null })
+                            route == "occasions" -> OccasionsScreen(onBack = { route = null })
                             route == "wird" -> WirdScreen(
                                 onBack = { route = null },
                                 onOpenMushaf = { p -> routeArg = p; routeAyah = 0; route = "mushaf" }
@@ -292,7 +294,9 @@ fun AppRoot(startEntered: Boolean, googleReady: Boolean, startAdhkar: String? = 
                                     onOpenSettings = { route = "settings" },
                                     onOpenProfile = { tab = "profile" },
                                     onOpenCalendar = { route = "calendar" },
-                                    onOpenMoon = { routeYear = 0; routeMonth = 0; route = "moonsighting" }
+                                    onOpenMoon = { routeYear = 0; routeMonth = 0; route = "moonsighting" },
+                                    onOpenSurah = { n, a -> routeArg = n; routeAyah = a; route = "reader" },
+                                    onOpenOccasions = { route = "occasions" }
                                 ) }
                                 "ramadan" -> if (!com.mstudio.mawaqit.data.Ramadan.isOpen(today)) {
                                     Scrollable { RamadanLockedScreen() }

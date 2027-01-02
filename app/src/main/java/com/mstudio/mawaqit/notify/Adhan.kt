@@ -245,6 +245,7 @@ class BootReceiver : BroadcastReceiver() {
                 refreshWidgets(context)
                 NextPrayerNotification.refresh(context)
                 AdhkarReminders.schedule(context)
+                OccasionReminders.schedule(context)
             } catch (t: Throwable) {
             }
         }

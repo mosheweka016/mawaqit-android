@@ -223,6 +223,17 @@ fun SettingsScreen(
                     ListRow(MqIcon.Moon, "وقت تذكير المساء", value = clockLabel(Store.adhkarEveningMinutes), onClick = { showEvening = true })
                 }
                 Sep()
+                Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("تنبيه قبل المناسبات الهجرية", style = MqType.body, color = c.textPri)
+                        Text(
+                            if (Store.occasionReminders) "قبلها ${Store.occasionDaysBefore} يوم" else "مقفول",
+                            style = MqType.label, color = c.textTer
+                        )
+                    }
+                    MqSwitch(Store.occasionReminders) { Store.updateOccasionReminders(it) }
+                }
+                Sep()
                 ListRow(MqIcon.Clock, "تنبيه قبل الأذان", value = "${Store.preAdhanMinutes} دقائق", onClick = { showPre = true })
                 Sep()
                 ListRow(MqIcon.Moon, "المؤذن وصوت الأذان", value = soundLabel(Store.adhanSound), onClick = { showSound = true })

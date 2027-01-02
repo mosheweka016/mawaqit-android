@@ -18,7 +18,7 @@ import java.time.temporal.ChronoUnit
 /** Home-screen widget: the next prayer, its time, and how long is left. */
 class MawaqitWidget : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
-        for (id in ids) manager.updateAppWidget(id, build(context))
+        for (id in ids) manager.updateAppWidget(id, build(context, id))
     }
 
     override fun onReceive(context: Context, intent: Intent) {
@@ -28,14 +28,30 @@ class MawaqitWidget : AppWidgetProvider() {
                 Store.init(context)
                 val manager = AppWidgetManager.getInstance(context)
                 val ids = manager.getAppWidgetIds(ComponentName(context, MawaqitWidget::class.java))
-                for (id in ids) manager.updateAppWidget(id, build(context))
+                for (id in ids) manager.updateAppWidget(id, build(context, id))
             } catch (t: Throwable) {
             }
         }
     }
 
-    private fun build(context: Context): RemoteViews {
-        val views = RemoteViews(context.packageName, R.layout.widget_mawaqit)
+    /**
+     * The widget comes in three sizes: the small one is just the coming prayer and its time, the
+     * medium one adds the city and the countdown, and the large one lists all five prayers.
+     */
+    private fun build(context: Context, id: Int = AppWidgetManager.INVALID_APPWIDGET_ID): RemoteViews {
+        val options = try {
+            AppWidgetManager.getInstance(context).getAppWidgetOptions(id)
+        } catch (t: Throwable) {
+            android.os.Bundle()
+        }
+        val minW = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 250)
+        val minH = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 110)
+        val layout = when {
+            minW < 180 || minH < 100 -> R.layout.widget_mawaqit_small
+            minW >= 250 && minH >= 150 -> R.layout.widget_mawaqit_large
+            else -> R.layout.widget_mawaqit
+        }
+        val views = RemoteViews(context.packageName, layout)
         try {
             Store.init(context)
             val now = Store.nowLocal()
@@ -55,12 +71,31 @@ class MawaqitWidget : AppWidgetProvider() {
                 minutes >= 60 -> "باقي ${minutes / 60} ساعة و${minutes % 60} دقيقة"
                 else -> "باقي $minutes دقيقة"
             }
-            views.setTextViewText(R.id.w_city, Store.cityLabel)
+            if (layout != R.layout.widget_mawaqit_small) views.setTextViewText(R.id.w_city, Store.cityLabel)
             views.setTextViewText(R.id.w_prayer, name)
             views.setTextViewText(R.id.w_time, time)
             views.setTextViewText(R.id.w_left, left)
+            if (layout == R.layout.widget_mawaqit_large) {
+                val ordered = set.ordered()
+                val names = intArrayOf(R.id.w_p1n, R.id.w_p2n, R.id.w_p3n, R.id.w_p4n, R.id.w_p5n)
+                val times = intArrayOf(R.id.w_p1t, R.id.w_p2t, R.id.w_p3t, R.id.w_p4t, R.id.w_p5t)
+                ordered.forEachIndexed { i, pair ->
+                    if (i < names.size) {
+                        views.setTextViewText(names[i], pair.first)
+                        views.setTextViewText(times[i], PrayerTimes.format12(pair.second))
+                    }
+                }
+            }
+            // On Android 12+ the widget takes the phone's own colours instead of the app's.
+            if (android.os.Build.VERSION.SDK_INT >= 31) {
+                try {
+                    views.setTextColor(R.id.w_prayer, context.getColor(android.R.color.system_accent1_200))
+                    views.setInt(R.id.w_root, "setBackgroundColor", context.getColor(android.R.color.system_neutral1_900))
+                } catch (t: Throwable) {
+                }
+            }
         } catch (t: Throwable) {
-            views.setTextViewText(R.id.w_city, "مواقيت")
+            if (layout != R.layout.widget_mawaqit_small) views.setTextViewText(R.id.w_city, "مواقيت")
             views.setTextViewText(R.id.w_prayer, "افتح التطبيق")
             views.setTextViewText(R.id.w_time, "--:--")
             views.setTextViewText(R.id.w_left, "")

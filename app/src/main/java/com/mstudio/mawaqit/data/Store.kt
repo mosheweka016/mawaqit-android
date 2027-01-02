@@ -29,6 +29,9 @@ object Store {
     var adhkarReminders by mutableStateOf(false)
     var adhkarMorningMinutes by mutableStateOf(390)
     var adhkarEveningMinutes by mutableStateOf(1080)
+    /** A reminder before each Hijri occasion, and how many days ahead. */
+    var occasionReminders by mutableStateOf(false)
+    var occasionDaysBefore by mutableStateOf(3)
     var preAdhanMinutes by mutableStateOf(10)
     var guest by mutableStateOf(true)
     var userName by mutableStateOf("زائر")
@@ -75,6 +78,8 @@ object Store {
         adhkarReminders = prefs.getBoolean("adhkar_reminders", false)
         adhkarMorningMinutes = prefs.getInt("adhkar_morning", 390)
         adhkarEveningMinutes = prefs.getInt("adhkar_evening", 1080)
+        occasionReminders = prefs.getBoolean("occasion_reminders", false)
+        occasionDaysBefore = prefs.getInt("occasion_days_before", 3)
         preAdhanMinutes = prefs.getInt("pre_adhan", 10)
         guest = prefs.getBoolean("guest", true)
         userName = prefs.getString("name", "زائر") ?: "زائر"
@@ -243,6 +248,18 @@ object Store {
     fun updateAdhkarTime(morning: Boolean, minutes: Int) {
         if (morning) adhkarMorningMinutes = minutes else adhkarEveningMinutes = minutes
         prefs.edit().putInt(if (morning) "adhkar_morning" else "adhkar_evening", minutes).apply()
+    }
+
+    fun updateOccasionReminders(v: Boolean) {
+        occasionReminders = v
+        prefs.edit().putBoolean("occasion_reminders", v).apply()
+        runCatching { notify.OccasionReminders.schedule(appContext) }
+    }
+
+    fun updateOccasionDaysBefore(v: Int) {
+        occasionDaysBefore = v
+        prefs.edit().putInt("occasion_days_before", v).apply()
+        runCatching { notify.OccasionReminders.schedule(appContext) }
     }
 
     fun updateNextPrayerNotif(v: Boolean) {

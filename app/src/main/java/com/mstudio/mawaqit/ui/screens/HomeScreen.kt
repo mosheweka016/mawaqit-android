@@ -52,7 +52,8 @@ import java.time.LocalDateTime
 import java.util.Locale
 
 @Composable
-fun HomeScreen(onOpenQuran: () -> Unit, onOpenAdhkar: () -> Unit, onOpenRamadan: () -> Unit, onOpenSettings: () -> Unit, onOpenProfile: () -> Unit = {}, onOpenCalendar: () -> Unit = {}, onOpenMoon: () -> Unit = {}) {
+fun HomeScreen(onOpenQuran: () -> Unit, onOpenAdhkar: () -> Unit, onOpenRamadan: () -> Unit, onOpenSettings: () -> Unit, onOpenProfile: () -> Unit = {}, onOpenCalendar: () -> Unit = {}, onOpenMoon: () -> Unit = {}, onOpenSurah: (Int, Int) -> Unit = { _, _ -> }, onOpenOccasions: () -> Unit = {}) {
+    val context = androidx.compose.ui.platform.LocalContext.current
     var toolsOpen by remember { mutableStateOf(false) }
     val c = LocalMqColors.current
     val today = remember { LocalDate.now(Store.cityZone()) }
@@ -163,6 +164,44 @@ fun HomeScreen(onOpenQuran: () -> Unit, onOpenAdhkar: () -> Unit, onOpenRamadan:
         }
         Spacer(Modifier.height(20.dp))
 
+        // آية اليوم: one ayah a day, and a button that turns it into a picture to send.
+        val daily = remember(today) { com.mstudio.mawaqit.data.DailyAyah.of(context, today) }
+        if (daily != null) {
+            MqCard(Modifier.fillMaxWidth()) {
+                Column(Modifier.fillMaxWidth()) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text("آية اليوم", style = MqType.label, color = c.gold, modifier = Modifier.weight(1f))
+                        Box(
+                            Modifier.size(32.dp).clip(RoundedCornerShape(11.dp)).background(c.gold.copy(alpha = 0.12f))
+                                .clickable { runCatching { com.mstudio.mawaqit.data.AyahShare.share(context, daily) } },
+                            contentAlignment = Alignment.Center
+                        ) { MqIc(MqIcon.Share, 15.dp, c.gold) }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        daily.text + " ﴿" + daily.ayah + "﴾",
+                        style = MqType.verse.copy(fontSize = 20.sp, lineHeight = 38.sp),
+                        color = c.textPri, textAlign = TextAlign.Center,
+                        maxLines = 4, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            "سورة ${daily.surahName} · آية ${daily.ayah}",
+                            style = MqType.label, color = c.textTer, modifier = Modifier.weight(1f)
+                        )
+                        Text(
+                            "اقرأ السورة",
+                            style = MqType.label, color = c.gold,
+                            modifier = Modifier.clickable { onOpenSurah(daily.surah, daily.ayah) }
+                        )
+                    }
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+        }
+
         // The tools card starts closed; tapping the header opens it in place and shows the tools.
         Spacer(Modifier.height(4.dp))
         MqCard(Modifier.fillMaxWidth(), pad = 0.dp) {
@@ -197,6 +236,7 @@ fun HomeScreen(onOpenQuran: () -> Unit, onOpenAdhkar: () -> Unit, onOpenRamadan:
                     Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp)) {
                         com.mstudio.mawaqit.ui.ListRow(MqIcon.Moon, "الأهلة", subtitle = "خرائط رؤية الهلال شهر بشهر", onClick = onOpenMoon)
                         com.mstudio.mawaqit.ui.ListRow(MqIcon.Calendar, "التقويم الهجري", subtitle = "الشهور والمناسبات", onClick = onOpenCalendar)
+                        com.mstudio.mawaqit.ui.ListRow(MqIcon.Bell, "المناسبات الهجرية", subtitle = "وموعد كل مناسبة بالتاريخ الميلادي", onClick = onOpenOccasions)
                         com.mstudio.mawaqit.ui.ListRow(MqIcon.Book, "القرآن", subtitle = "114 سورة وتلاوة", onClick = onOpenQuran)
                         com.mstudio.mawaqit.ui.ListRow(MqIcon.Sparkle, "الأذكار", subtitle = "صباح ومساء وبعد الصلاة والنوم", onClick = onOpenAdhkar)
                         com.mstudio.mawaqit.ui.ListRow(MqIcon.Person, "الملف الشخصي", subtitle = "إحصاءاتك على الجهاز", onClick = onOpenProfile)
