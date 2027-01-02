@@ -253,13 +253,13 @@ object Store {
     fun updateOccasionReminders(v: Boolean) {
         occasionReminders = v
         prefs.edit().putBoolean("occasion_reminders", v).apply()
-        runCatching { notify.OccasionReminders.schedule(appContext) }
+        runCatching { com.mstudio.mawaqit.notify.OccasionReminders.schedule(appContext) }
     }
 
     fun updateOccasionDaysBefore(v: Int) {
         occasionDaysBefore = v
         prefs.edit().putInt("occasion_days_before", v).apply()
-        runCatching { notify.OccasionReminders.schedule(appContext) }
+        runCatching { com.mstudio.mawaqit.notify.OccasionReminders.schedule(appContext) }
     }
 
     fun updateNextPrayerNotif(v: Boolean) {
