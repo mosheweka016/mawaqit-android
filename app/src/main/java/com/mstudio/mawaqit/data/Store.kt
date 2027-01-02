@@ -39,6 +39,11 @@ object Store {
     var repeatTimes by mutableStateOf(1)
     var autoNext by mutableStateOf(true)
     var inlineTafsir by mutableStateOf(true)
+    /** English meaning under every ayah in the reader. */
+    var showTranslation by mutableStateOf(false)
+    /** Khatma plan: 0 means no plan; otherwise the number of days he means to finish in. */
+    var wirdDays by mutableStateOf(0)
+    var wirdStart by mutableStateOf("")
     /** ±days the user moves the Hijri date (local moon sighting). */
     var hijriOffset by mutableStateOf(0)
     var ramadanTheme by mutableStateOf(true)
@@ -79,6 +84,9 @@ object Store {
         repeatTimes = prefs.getInt("repeat_times", 1)
         autoNext = prefs.getBoolean("auto_next", true)
         inlineTafsir = prefs.getBoolean("inline_tafsir", true)
+        showTranslation = prefs.getBoolean("show_translation", false)
+        wirdDays = prefs.getInt("wird_days", 0)
+        wirdStart = prefs.getString("wird_start", "") ?: ""
         hijriOffset = prefs.getInt("hijri_offset", 0)
         ramadanTheme = prefs.getBoolean("ramadan_theme", true)
         ramadanNotifs = prefs.getBoolean("ramadan_notifs", true)
@@ -217,6 +225,14 @@ object Store {
     fun setRepeat(n: Int) { repeatTimes = n; prefs.edit().putInt("repeat_times", n).apply() }
     fun updateAutoNext(on: Boolean) { autoNext = on; prefs.edit().putBoolean("auto_next", on).apply() }
     fun updateInlineTafsir(on: Boolean) { inlineTafsir = on; prefs.edit().putBoolean("inline_tafsir", on).apply() }
+    fun updateShowTranslation(on: Boolean) { showTranslation = on; prefs.edit().putBoolean("show_translation", on).apply() }
+
+    /** Start or change the khatma plan; the day it starts counts from today. */
+    fun updateWirdPlan(days: Int) {
+        wirdDays = days
+        wirdStart = if (days <= 0) "" else java.time.LocalDate.now().toString()
+        prefs.edit().putInt("wird_days", days).putString("wird_start", wirdStart).apply()
+    }
 
     fun applyTheme(mode: String) { themeMode = mode; prefs.edit().putString("theme", mode).apply() }
     fun updateAdhkarReminders(v: Boolean) {

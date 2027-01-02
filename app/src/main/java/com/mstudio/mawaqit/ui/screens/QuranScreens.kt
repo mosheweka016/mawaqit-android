@@ -49,6 +49,7 @@ import com.mstudio.mawaqit.data.QuranPlayer
 import com.mstudio.mawaqit.data.QuranRepo
 import com.mstudio.mawaqit.data.Reciters
 import com.mstudio.mawaqit.data.Store
+import com.mstudio.mawaqit.data.Translation
 import com.mstudio.mawaqit.data.Surah
 import com.mstudio.mawaqit.ui.LocalMqColors
 import com.mstudio.mawaqit.ui.MqCard
@@ -74,7 +75,9 @@ fun QuranScreen(
     onOpenReciters: () -> Unit,
     onOpenDownloads: () -> Unit,
     onOpenFavorites: () -> Unit,
-    onOpenMushaf: () -> Unit = {}
+    onOpenMushaf: () -> Unit = {},
+    onOpenHifz: () -> Unit = {},
+    onOpenWird: () -> Unit = {}
 ) {
     val c = LocalMqColors.current
     val context = LocalContext.current
@@ -137,6 +140,10 @@ fun QuranScreen(
             }
             Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 LibraryChip("وضع المصحف — صفحة صفحة", MqIcon.Book, Modifier.weight(1f)) { onOpenMushaf() }
+            }
+            Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                LibraryChip("وضع الحفظ", MqIcon.Sparkle, Modifier.weight(1f)) { onOpenHifz() }
+                LibraryChip("الورد والختمة", MqIcon.Check, Modifier.weight(1f)) { onOpenWird() }
             }
         }
 
@@ -369,6 +376,13 @@ fun QuranReaderScreen(
                 }, contentAlignment = Alignment.Center) {
                     MqIc(MqIcon.Download, 17.dp, if (downloaded) c.gold else c.textSec)
                 }
+                Box(
+                    Modifier.size(38.dp).clip(RoundedCornerShape(13.dp))
+                        .background(if (Store.showTranslation) c.gold.copy(alpha = 0.16f) else c.surface)
+                        .border(1.dp, if (Store.showTranslation) c.gold.copy(alpha = 0.6f) else c.border, RoundedCornerShape(13.dp))
+                        .clickable { Store.updateShowTranslation(!Store.showTranslation) },
+                    contentAlignment = Alignment.Center
+                ) { Text("EN", style = MqType.label, color = if (Store.showTranslation) c.gold else c.textSec) }
                 Box(Modifier.size(38.dp).clip(RoundedCornerShape(13.dp)).background(c.surface).border(1.dp, c.border, RoundedCornerShape(13.dp)).clickable { fontScale = (fontScale - 0.1f).coerceAtLeast(0.8f) }, contentAlignment = Alignment.Center) {
                     MqIc(MqIcon.Minus, 17.dp, c.textSec)
                 }
@@ -417,6 +431,18 @@ fun QuranReaderScreen(
                             )
                             .padding(vertical = 6.dp, horizontal = 4.dp)
                     )
+                    if (Store.showTranslation) {
+                        val en = remember(s.number, ayahNo) { Translation.ayah(context, s.number, ayahNo) }
+                        if (en.isNotBlank()) {
+                            Text(
+                                en,
+                                style = MqType.body.copy(fontSize = 13.sp, lineHeight = 21.sp),
+                                color = c.textSec,
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 2.dp),
+                                textAlign = TextAlign.Start
+                            )
+                        }
+                    }
                     if (tafsirAyah == ayahNo && Store.inlineTafsir) {
                         MqCard(Modifier.fillMaxWidth().padding(bottom = 6.dp)) {
                             Column(Modifier.fillMaxWidth()) {

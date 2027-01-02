@@ -16,6 +16,8 @@ import com.mstudio.mawaqit.ui.screens.HomeScreen
 import com.mstudio.mawaqit.ui.screens.QuranReaderScreen
 import com.mstudio.mawaqit.ui.screens.QuranScreen
 import com.mstudio.mawaqit.ui.screens.MushafScreen
+import com.mstudio.mawaqit.ui.screens.HifzScreen
+import com.mstudio.mawaqit.ui.screens.WirdScreen
 import com.mstudio.mawaqit.ui.screens.ReciterPickerScreen
 import com.mstudio.mawaqit.ui.screens.RamadanScreen
 import com.mstudio.mawaqit.ui.screens.SettingsScreen
@@ -119,6 +121,22 @@ class ScreenshotTest {
     @Test
     fun mushaf() = shoot("7-mushaf") {
         MushafScreen(startPage = 2, onBack = {})
+    }
+
+    @Test
+    fun hifz() = shoot("9-hifz") {
+        HifzScreen(onBack = {})
+    }
+
+    @Test
+    fun wird() = shoot("10-wird") {
+        WirdScreen(onBack = {})
+    }
+
+    @Test
+    fun readerEnglish() = shoot("11-reader-en") {
+        com.mstudio.mawaqit.data.Store.updateShowTranslation(true)
+        QuranReaderScreen(surahNumber = 1, startAyah = 0, onBack = {}, onOpenReciters = {})
     }
 
     @Test

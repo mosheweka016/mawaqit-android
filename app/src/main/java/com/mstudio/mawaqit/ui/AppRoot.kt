@@ -69,6 +69,8 @@ import com.mstudio.mawaqit.ui.screens.FavoritesScreen
 import com.mstudio.mawaqit.ui.screens.NowPlayingBar
 import com.mstudio.mawaqit.ui.screens.QuranScreen
 import com.mstudio.mawaqit.ui.screens.MushafScreen
+import com.mstudio.mawaqit.ui.screens.HifzScreen
+import com.mstudio.mawaqit.ui.screens.WirdScreen
 import com.mstudio.mawaqit.ui.screens.SettingsScreen
 
 private data class Tab(val id: String, val label: String, val icon: MqIcon)
@@ -252,6 +254,11 @@ fun AppRoot(startEntered: Boolean, googleReady: Boolean, startAdhkar: String? = 
                                 onOpenMushafPage = { p -> routeArg = p; routeAyah = 0; route = "mushaf" }
                             )
                             route == "mushaf" -> MushafScreen(startPage = routeArg.coerceAtLeast(1), onBack = { route = null })
+                            route == "hifz" -> HifzScreen(onBack = { route = null })
+                            route == "wird" -> WirdScreen(
+                                onBack = { route = null },
+                                onOpenMushaf = { p -> routeArg = p; routeAyah = 0; route = "mushaf" }
+                            )
                             route == "reciters" -> ReciterPickerScreen(onBack = { route = null }, onPicked = { route = null })
                             route == "downloads" -> DownloadsScreen(onBack = { route = null }, onOpenReciters = { route = "reciters" })
                             route == "favorites" -> FavoritesScreen(onBack = { route = null }, onOpen = { n, a -> routeArg = n; routeAyah = a; route = "reader" })
@@ -300,7 +307,9 @@ fun AppRoot(startEntered: Boolean, googleReady: Boolean, startAdhkar: String? = 
                                     onOpenReciters = { route = "reciters" },
                                     onOpenDownloads = { route = "downloads" },
                                     onOpenFavorites = { route = "favorites" },
-                                    onOpenMushaf = { routeArg = 1; routeAyah = 0; route = "mushaf" }
+                                    onOpenMushaf = { routeArg = 1; routeAyah = 0; route = "mushaf" },
+                                    onOpenHifz = { route = "hifz" },
+                                    onOpenWird = { route = "wird" }
                                 )
                                 "adhkar" -> Scrollable { AdhkarScreen(onOpenCategory = { id -> routeId = id; route = "adhkar" }) }
                                 else -> Scrollable { ProfileScreen(onOpenSettings = { route = "settings" }, onOpenBookmarks = { route = "bookmarks" }) }

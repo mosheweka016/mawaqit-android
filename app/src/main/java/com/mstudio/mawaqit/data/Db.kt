@@ -6,7 +6,7 @@ import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 import java.time.LocalDate
 
-class Db(context: Context) : SQLiteOpenHelper(context, "mawaqit.db", null, 5) {
+class Db(context: Context) : SQLiteOpenHelper(context, "mawaqit.db", null, 6) {
 
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("CREATE TABLE prayer_settings (id INTEGER PRIMARY KEY CHECK (id = 1), method TEXT, asr_method TEXT, high_lat_rule TEXT, offsets TEXT)")
@@ -24,6 +24,7 @@ class Db(context: Context) : SQLiteOpenHelper(context, "mawaqit.db", null, 5) {
         db.execSQL("CREATE TABLE quran_fav (surah INTEGER, ayah INTEGER, created_at TEXT, PRIMARY KEY (surah, ayah))")
         db.execSQL("CREATE TABLE playlists (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, created_at TEXT)")
         db.execSQL("CREATE TABLE playlist_items (playlist_id INTEGER, surah INTEGER, ayah INTEGER, position INTEGER)")
+        db.execSQL("CREATE TABLE hifz (surah INTEGER, from_ayah INTEGER, to_ayah INTEGER, added_at TEXT, next_review TEXT, step INTEGER, PRIMARY KEY (surah, from_ayah))")
         db.execSQL("INSERT INTO prayer_settings (id, method, asr_method, high_lat_rule, offsets) VALUES (1, 'egypt', 'shafii', 'none', '{}')")
         db.execSQL("INSERT INTO locations (label, lat, lng, is_default, source) VALUES ('القاهرة، مصر', 30.0444, 31.2357, 1, 'manual')")
         for (p in listOf("fajr", "dhuhr", "asr", "maghrib", "isha")) {
@@ -32,6 +33,12 @@ class Db(context: Context) : SQLiteOpenHelper(context, "mawaqit.db", null, 5) {
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+        if (oldVersion < 6) {
+            try {
+                db.execSQL("CREATE TABLE IF NOT EXISTS hifz (surah INTEGER, from_ayah INTEGER, to_ayah INTEGER, added_at TEXT, next_review TEXT, step INTEGER, PRIMARY KEY (surah, from_ayah))")
+            } catch (t: Throwable) {
+            }
+        }
         if (oldVersion < 5) {
             try {
                 db.execSQL("CREATE TABLE IF NOT EXISTS quran_fav (surah INTEGER, ayah INTEGER, created_at TEXT, PRIMARY KEY (surah, ayah))")
@@ -370,6 +377,69 @@ class Db(context: Context) : SQLiteOpenHelper(context, "mawaqit.db", null, 5) {
         writableDatabase.execSQL("DELETE FROM playlist_items WHERE playlist_id = ? AND surah = ? AND ayah = ?", arrayOf(playlistId, surah, ayah))
     }
 
+
+    // ---- Hifz: the ranges he is memorising, and when each one comes back for review. ----
+
+    fun hifzAll(): List<HifzRange> {
+        val out = ArrayList<HifzRange>()
+        readableDatabase.rawQuery(
+            "SELECT surah, from_ayah, to_ayah, next_review, step FROM hifz ORDER BY surah, from_ayah", null
+        ).use { c ->
+            while (c.moveToNext()) {
+                out.add(HifzRange(c.getInt(0), c.getInt(1), c.getInt(2), c.getString(3) ?: "", c.getInt(4)))
+            }
+        }
+        return out
+    }
+
+    fun hifzDue(today: String): List<HifzRange> = hifzAll().filter { it.nextReview <= today }
+
+    fun addHifz(surah: Int, from: Int, to: Int, today: String) {
+        writableDatabase.execSQL(
+            "INSERT OR REPLACE INTO hifz (surah, from_ayah, to_ayah, added_at, next_review, step) VALUES (?, ?, ?, ?, ?, 0)",
+            arrayOf(surah, from, to, today, today)
+        )
+    }
+
+    fun removeHifz(surah: Int, from: Int) {
+        writableDatabase.execSQL("DELETE FROM hifz WHERE surah = ? AND from_ayah = ?", arrayOf(surah, from))
+    }
+
+    /** A finished review moves the range along 1, 3, 7, 14, 30 days. */
+    fun reviewHifz(surah: Int, from: Int, today: String): Int {
+        val gaps = intArrayOf(1, 3, 7, 14, 30)
+        val row = hifzAll().firstOrNull { it.surah == surah && it.from == from } ?: return 0
+        val step = (row.step + 1).coerceAtMost(gaps.size)
+        val next = LocalDate.parse(today).plusDays(gaps[(step - 1).coerceIn(0, gaps.size - 1)].toLong()).toString()
+        writableDatabase.execSQL(
+            "UPDATE hifz SET step = ?, next_review = ? WHERE surah = ? AND from_ayah = ?",
+            arrayOf(step, next, surah, from)
+        )
+        return step
+    }
+
+    // ---- Wird / khatma: how many pages he has read since the plan started. ----
+
+    fun pagesSince(day: String): Int =
+        readableDatabase.rawQuery("SELECT COUNT(DISTINCT page) FROM read_pages WHERE day >= ?", arrayOf(day)).use { c ->
+            if (c.moveToFirst()) c.getInt(0) else 0
+        }
+
+    fun pagesOn(day: String): Int =
+        readableDatabase.rawQuery("SELECT COUNT(DISTINCT page) FROM read_pages WHERE day = ?", arrayOf(day)).use { c ->
+            if (c.moveToFirst()) c.getInt(0) else 0
+        }
+
+    fun khatmaDays(days: Int, since: String): List<Pair<String, Int>> {
+        val out = ArrayList<Pair<String, Int>>()
+        readableDatabase.rawQuery(
+            "SELECT day, COUNT(DISTINCT page) FROM read_pages WHERE day >= ? GROUP BY day ORDER BY day", arrayOf(since)
+        ).use { c ->
+            while (c.moveToNext()) out.add(c.getString(0) to c.getInt(1))
+        }
+        return out
+    }
+
     fun clearAll() {
         val db = writableDatabase
         for (t in listOf(
@@ -383,3 +453,6 @@ class Db(context: Context) : SQLiteOpenHelper(context, "mawaqit.db", null, 5) {
         }
     }
 }
+
+/** One memorised range and the day it next comes up for review. */
+data class HifzRange(val surah: Int, val from: Int, val to: Int, val nextReview: String, val step: Int)
