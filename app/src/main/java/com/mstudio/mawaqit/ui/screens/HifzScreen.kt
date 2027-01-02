@@ -204,7 +204,7 @@ fun HifzScreen(onBack: () -> Unit) {
                             Spacer(Modifier.height(12.dp))
                             Text("طريقة الحفظ", style = MqType.label, color = c.textTer)
                             Spacer(Modifier.height(6.dp))
-                            Segmented(listOf("قراءة", "إخفاء كلمة كلمة", "اختبار كامل"), mode) { mode = it }
+                            Segmented(listOf("قراءة", "إخفاء كلمة كلمة", "اختبار كامل"), mode, onSelect = { mode = it })
                         }
                     }
                     PrimaryButton("ابدأ", {
