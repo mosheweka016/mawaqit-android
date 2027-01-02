@@ -126,11 +126,35 @@ class ScreenshotTest {
 
     @Test
     fun hifz() = shoot("9-hifz") {
+        // Start from an empty list so this shot is the first-run screen.
+        Store.db.hifzAll().forEach { Store.db.removeHifz(it.surah, it.from) }
         HifzScreen(onBack = {})
     }
 
     @Test
+    fun hifzInUse() = shoot("12-hifz-in-use") {
+        val day = java.time.LocalDate.now().toString()
+        Store.db.hifzAll().forEach { Store.db.removeHifz(it.surah, it.from) }
+        Store.db.addHifz(1, 1, 7, day)
+        Store.db.reviewHifz(1, 1, day)
+        Store.db.reviewHifz(1, 1, day)
+        Store.db.addHifz(2, 1, 5, day)
+        Store.db.addHifz(36, 1, 12, day)
+        Store.db.reviewHifz(36, 1, day)
+        HifzScreen(onBack = {})
+    }
+
+    @Test
+    fun wirdInUse() = shoot("13-wird-in-use") {
+        Store.updateWirdPlan(30)
+        val day = java.time.LocalDate.now().toString()
+        Store.db.markPages(day, (1..21).toList())
+        WirdScreen(onBack = {})
+    }
+
+    @Test
     fun wird() = shoot("10-wird") {
+        Store.updateWirdPlan(0)
         WirdScreen(onBack = {})
     }
 
